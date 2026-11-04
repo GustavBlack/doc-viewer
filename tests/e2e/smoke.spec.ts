@@ -17,6 +17,23 @@ test.describe('Doc Viewer shell', () => {
     await expect(page.getByTitle('Change theme')).toContainText('Paper White');
   });
 
+  test('opens a Markdown document without crashing', async ({ page }) => {
+    await page.goto('/');
+
+    const chooserPromise = page.waitForEvent('filechooser');
+    await page.getByRole('button', { name: 'Open a document' }).click();
+    const chooser = await chooserPromise;
+    await chooser.setFiles({
+      name: 'sample.md',
+      mimeType: 'text/markdown',
+      buffer: Buffer.from('# Reading room\n\nA quiet place to read a document.'),
+    });
+
+    await expect(page.getByRole('heading', { name: 'Reading room' })).toBeVisible();
+    await expect(page.getByText('A quiet place to read a document.')).toBeVisible();
+    await expect(page.getByText('A quiet place to read.')).toBeHidden();
+  });
+
   test('opens preferences and switches tabs', async ({ page }) => {
     await page.goto('/');
 

@@ -18,6 +18,7 @@ import {
 
 import { HIGHLIGHT_COLORS, KIND_LABELS } from '../lib/defaults';
 import { getDocAdapter } from '../lib/docRegistry';
+import { effectivePrefs } from '../lib/prefs';
 import * as platform from '../lib/platform';
 import { resolveReadingVars } from '../lib/themes';
 import type {
@@ -29,7 +30,6 @@ import type {
 } from '../lib/types';
 import { clamp, formatBytes, formatCount, normalizeWhitespace } from '../lib/utils';
 import {
-  selectPrefsForPane,
   selectThemeForPane,
   useAppStore,
 } from '../store/appStore';
@@ -82,9 +82,12 @@ export default function Pane({ pane }: PaneProps) {
 
   const activeId = useAppStore((state) => state.activeId);
   const theme = useAppStore((state) => selectThemeForPane(state, pane));
-  const prefs = useAppStore((state) => selectPrefsForPane(state, pane));
   const themes = useAppStore((state) => state.themes);
   const settings = useAppStore((state) => state.settings);
+  // Compute derived reading preferences in render. Selecting a freshly created
+  // object from the store would make Zustand's snapshot unstable and trigger an
+  // infinite render loop.
+  const prefs = effectivePrefs(theme, settings.prefsByTheme[theme.meta.id]);
 
   useEffect(() => {
     setOutlineWidth(settings.outlineWidth);

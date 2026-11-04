@@ -106,6 +106,12 @@ history, recent entries, dialogs, toasts, storage info, and theme warnings.
 Components read with selectors and call actions. Persistence is debounced and
 best-effort; a failed write surfaces a toast rather than blocking the UI.
 
+Selectors must return stable references. Do not select a freshly created object
+or array from the store: Zustand compares snapshots by reference, and a new
+object every render causes an infinite update loop (React error #185). Derive
+objects such as reading preferences in the component render, or use a shallow
+comparison selector.
+
 ### Panes (`src/components/Pane.tsx`, `PaneGrid.tsx`)
 
 Each pane is an independent reading surface with its own theme, outline,

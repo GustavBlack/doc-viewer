@@ -79,8 +79,8 @@ fresh machine.
 
 ### Phase 7: Verification
 
-- [ ] `npm run verify` passes end to end.
-- [ ] `npm run tauri:build` produces an installer.
+- [x] `npm run verify` passes end to end.
+- [x] `npm run tauri:build` produces an installer.
 - [ ] Installer tested on a clean Windows install.
 - [ ] Manual UX matrix in `docs/testing.md` completed.
 - [ ] Cold start measured.

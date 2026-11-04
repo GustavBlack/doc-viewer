@@ -164,6 +164,10 @@ function writeNotices() {
     'The Warm Ink visual language and the supplied style reference are Day For Nite design work. The Doc Viewer application icon is original work created for this project.',
   );
   lines.push('');
+  lines.push(
+    'The supplied Warm Ink style reference embeds Tailwind CSS preflight, Copyright (c) Tailwind Labs, Inc., licensed under the MIT License.',
+  );
+  lines.push('');
   lines.push('## npm dependencies');
   lines.push('');
   lines.push('| Package | Version | License | Repository |');

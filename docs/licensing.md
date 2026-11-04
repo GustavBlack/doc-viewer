@@ -141,5 +141,6 @@ change. Do not hand-edit it.
 - Contributor Covenant 2.1 (code of conduct), CC BY 4.0, attributed in
   `CODE_OF_CONDUCT.md`.
 - Warm Ink Style Bible, supplied by Day For Nite as the visual reference for the
-  application shell. It is not a third-party distribution.
+  application shell. It is not a third-party distribution. The reference embeds
+  Tailwind CSS preflight (MIT, Copyright (c) Tailwind Labs, Inc.).
 - The application icon is original work created for Doc Viewer.

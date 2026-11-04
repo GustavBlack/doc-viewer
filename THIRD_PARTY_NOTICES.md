@@ -12,6 +12,8 @@ Doc Viewer is licensed under the MIT License. Copyright (c) 2026 Day For Nite. S
 
 The Warm Ink visual language and the supplied style reference are Day For Nite design work. The Doc Viewer application icon is original work created for this project.
 
+The supplied Warm Ink style reference embeds Tailwind CSS preflight, Copyright (c) Tailwind Labs, Inc., licensed under the MIT License.
+
 ## npm dependencies
 
 | Package | Version | License | Repository |

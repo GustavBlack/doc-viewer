@@ -1,0 +1,79 @@
+name: Bug report
+description: Report a rendering, performance, or usability problem
+title: '[bug] '
+labels: ['bug']
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting a problem. Do not attach confidential documents.
+        Reduce the issue to a synthetic fixture where possible. Security issues
+        should be reported privately per SECURITY.md.
+  - type: input
+    id: version
+    attributes:
+      label: Doc Viewer version
+      placeholder: 0.1.0
+    validations:
+      required: true
+  - type: input
+    id: windows
+    attributes:
+      label: Windows version
+      placeholder: Windows 11 24H2
+    validations:
+      required: true
+  - type: dropdown
+    id: format
+    attributes:
+      label: Document format
+      options:
+        - Markdown
+        - DOCX
+        - XLSX / XLS / ODS
+        - CSV / TSV
+        - PDF
+        - XML / SVG
+        - HTML
+        - Text
+        - Code
+        - App shell / themes
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open ...
+        2. Click ...
+        3. See ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected result
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual result
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Screenshots or logs
+      description: Drag images here or paste a short log excerpt. Remove personal paths and document contents.
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Checks
+      options:
+        - label: I searched existing issues for a duplicate.
+          required: true
+        - label: I did not attach a confidential document.
+          required: true

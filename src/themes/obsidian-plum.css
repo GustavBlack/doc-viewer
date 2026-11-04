@@ -1,0 +1,56 @@
+/* @docviewer-theme
+{
+  "id": "obsidian-plum",
+  "name": "Obsidian Plum",
+  "appearance": "dark",
+  "description": "Deep plum-black with a dusty lavender accent.",
+  "author": "Day For Nite",
+  "version": "1.0.0",
+  "order": 3,
+  "swatches": [
+    "#14121A",
+    "#1D1A25",
+    "#DAD3E2",
+    "#B79AC9"
+  ]
+}
+*/
+:root {
+  --dv-accent: #B79AC9;
+  --dv-accent-text: #120F18;
+  --dv-bg: #14121A;
+  --dv-bg-alt: #16141D;
+  --dv-border: #282430;
+  --dv-border-strong: #332D3D;
+  --dv-code-bg: #18151F;
+  --dv-code-text: #D2CBDD;
+  --dv-font-body: "Inter Variable", "Segoe UI", system-ui, sans-serif;
+  --dv-font-mono: "JetBrains Mono Variable", Consolas, monospace;
+  --dv-font-ui: "Inter Variable", "Segoe UI", system-ui, sans-serif;
+  --dv-hl-amber: rgba(205, 160, 110, 0.28);
+  --dv-hl-rose: rgba(190, 135, 160, 0.28);
+  --dv-hl-sage: rgba(140, 170, 145, 0.28);
+  --dv-hl-sky: rgba(130, 165, 195, 0.28);
+  --dv-hl-violet: rgba(183, 154, 201, 0.30);
+  --dv-inset: #18151F;
+  --dv-letter-spacing: 0.005em;
+  --dv-line-height: 1.72;
+  --dv-link: #C9B0D8;
+  --dv-measure: 68ch;
+  --dv-paragraph-gap: 0.9em;
+  --dv-quote: #A79FB2;
+  --dv-radius-lg: 16px;
+  --dv-radius-md: 12px;
+  --dv-radius-sm: 6px;
+  --dv-reading-size: 18px;
+  --dv-scrollbar: #282430;
+  --dv-scrollbar-hover: #4A4552;
+  --dv-selection: rgba(183, 154, 201, 0.28);
+  --dv-shadow: 0 18px 48px rgba(0, 0, 0, 0.36);
+  --dv-surface: #1D1A25;
+  --dv-surface-alt: #221E2B;
+  --dv-text: #DAD3E2;
+  --dv-text-disabled: #4A4552;
+  --dv-text-secondary: #A79FB2;
+  --dv-text-tertiary: #736C80;
+}

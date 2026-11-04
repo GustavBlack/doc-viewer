@@ -1,0 +1,129 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Doc Viewer",
+  "version": "0.1.0",
+  "identifier": "com.dayfornite.docviewer",
+  "build": {
+    "beforeDevCommand": "npm run dev",
+    "devUrl": "http://localhost:1420",
+    "beforeBuildCommand": "npm run build",
+    "frontendDist": "../dist"
+  },
+  "app": {
+    "withGlobalTauri": false,
+    "windows": [
+      {
+        "label": "main",
+        "title": "Doc Viewer",
+        "width": 1120,
+        "height": 780,
+        "minWidth": 640,
+        "minHeight": 480,
+        "center": true,
+        "resizable": true,
+        "decorations": false,
+        "transparent": false,
+        "visible": true,
+        "dragDropEnabled": true,
+        "theme": "Dark",
+        "backgroundColor": "#121212"
+      }
+    ],
+    "security": {
+      "csp": "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; script-src 'self'; worker-src 'self' blob:; connect-src ipc: http://ipc.localhost; frame-src 'self' data: blob:; media-src 'self' data: blob:; object-src 'none'; base-uri 'self'; form-action 'none'"
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["nsis"],
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns",
+      "icons/icon.ico"
+    ],
+    "publisher": "Day For Nite",
+    "copyright": "Copyright © 2026 Day For Nite",
+    "category": "Productivity",
+    "shortDescription": "A fast, beautiful, read-only document viewer.",
+    "longDescription": "Doc Viewer opens Markdown, Word, PDF, Excel, CSV, XML, HTML, and text documents instantly in a calm, themeable reading room. It is a viewer, not an editor: no accidental changes, no clutter, no telemetry.",
+    "licenseFile": "../LICENSE",
+    "fileAssociations": [
+      {
+        "ext": ["md", "markdown"],
+        "name": "Markdown Document",
+        "description": "Markdown document",
+        "role": "Viewer",
+        "mimeType": "text/markdown"
+      },
+      {
+        "ext": ["docx"],
+        "name": "Word Document",
+        "description": "Word document",
+        "role": "Viewer",
+        "mimeType": "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+      },
+      {
+        "ext": ["xlsx"],
+        "name": "Excel Workbook",
+        "description": "Excel workbook",
+        "role": "Viewer",
+        "mimeType": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+      },
+      {
+        "ext": ["xls"],
+        "name": "Excel Workbook (Legacy)",
+        "description": "Legacy Excel workbook",
+        "role": "Viewer",
+        "mimeType": "application/vnd.ms-excel"
+      },
+      {
+        "ext": ["csv"],
+        "name": "CSV Document",
+        "description": "Comma-separated values",
+        "role": "Viewer",
+        "mimeType": "text/csv"
+      },
+      {
+        "ext": ["pdf"],
+        "name": "PDF Document",
+        "description": "Portable Document Format",
+        "role": "Viewer",
+        "mimeType": "application/pdf"
+      },
+      {
+        "ext": ["xml"],
+        "name": "XML Document",
+        "description": "XML document",
+        "role": "Viewer",
+        "mimeType": "application/xml"
+      },
+      {
+        "ext": ["txt"],
+        "name": "Text Document",
+        "description": "Plain text document",
+        "role": "Viewer",
+        "mimeType": "text/plain"
+      },
+      {
+        "ext": ["json"],
+        "name": "JSON Document",
+        "description": "JSON document",
+        "role": "Viewer",
+        "mimeType": "application/json"
+      }
+    ],
+    "windows": {
+      "webviewInstallMode": {
+        "type": "embedBootstrapper"
+      },
+      "nsis": {
+        "installMode": "currentUser",
+        "displayLanguageSelector": false,
+        "languages": ["English"],
+        "installerHooks": "installer/hooks.nsh"
+      }
+    }
+  }
+}

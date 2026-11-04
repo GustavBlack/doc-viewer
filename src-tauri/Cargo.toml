@@ -1,0 +1,40 @@
+[package]
+name = "doc-viewer"
+version = "0.1.0"
+description = "A fast, beautiful, read-only document viewer for Windows"
+authors = ["Day For Nite"]
+license = "MIT"
+edition = "2021"
+rust-version = "1.77.2"
+
+[lib]
+name = "doc_viewer_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+tauri-plugin-dialog = "2"
+tauri-plugin-opener = "2"
+tauri-plugin-single-instance = "2"
+tauri-plugin-window-state = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+calamine = { version = "0.30.1", features = ["dates"] }
+csv = "1.4.0"
+quick-xml = "0.39.4"
+zip = "4.2.0"
+sha2 = "0.10.9"
+hex = "0.4.3"
+encoding_rs = "0.8.35"
+thiserror = "2.0.21"
+chrono = "0.4.45"
+
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = "s"
+panic = "abort"
+strip = true

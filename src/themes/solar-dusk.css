@@ -1,0 +1,56 @@
+/* @docviewer-theme
+{
+  "id": "solar-dusk",
+  "name": "Solar Dusk",
+  "appearance": "dark",
+  "description": "Dark sepia with a honey accent. Low-glare and warm.",
+  "author": "Day For Nite",
+  "version": "1.0.0",
+  "order": 9,
+  "swatches": [
+    "#171310",
+    "#221C17",
+    "#E2D3BE",
+    "#D3A05C"
+  ]
+}
+*/
+:root {
+  --dv-accent: #D3A05C;
+  --dv-accent-text: #140F0B;
+  --dv-bg: #171310;
+  --dv-bg-alt: #191512;
+  --dv-border: #302820;
+  --dv-border-strong: #3D3329;
+  --dv-code-bg: #1B1713;
+  --dv-code-text: #DCCDB8;
+  --dv-font-body: "Inter Variable", "Segoe UI", system-ui, sans-serif;
+  --dv-font-mono: "JetBrains Mono Variable", Consolas, monospace;
+  --dv-font-ui: "Inter Variable", "Segoe UI", system-ui, sans-serif;
+  --dv-hl-amber: rgba(211, 160, 92, 0.30);
+  --dv-hl-rose: rgba(190, 140, 150, 0.28);
+  --dv-hl-sage: rgba(145, 170, 135, 0.28);
+  --dv-hl-sky: rgba(130, 160, 185, 0.28);
+  --dv-hl-violet: rgba(175, 150, 190, 0.28);
+  --dv-inset: #1B1713;
+  --dv-letter-spacing: 0.005em;
+  --dv-line-height: 1.72;
+  --dv-link: #E0B678;
+  --dv-measure: 68ch;
+  --dv-paragraph-gap: 0.9em;
+  --dv-quote: #B8A78F;
+  --dv-radius-lg: 16px;
+  --dv-radius-md: 12px;
+  --dv-radius-sm: 6px;
+  --dv-reading-size: 18px;
+  --dv-scrollbar: #302820;
+  --dv-scrollbar-hover: #52483C;
+  --dv-selection: rgba(211, 160, 92, 0.28);
+  --dv-shadow: 0 18px 48px rgba(0, 0, 0, 0.34);
+  --dv-surface: #221C17;
+  --dv-surface-alt: #27201A;
+  --dv-text: #E2D3BE;
+  --dv-text-disabled: #52483C;
+  --dv-text-secondary: #B8A78F;
+  --dv-text-tertiary: #82725E;
+}

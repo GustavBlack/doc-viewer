@@ -1,0 +1,48 @@
+name: Feature request
+description: Suggest a reading, format, or accessibility improvement
+title: '[feat] '
+labels: ['enhancement']
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Doc Viewer is read-only by design. Requests to edit, save back, or
+        execute document content are out of scope. See AGENTS.md for the
+        product invariants.
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem are you trying to solve?
+      description: Describe the reading or workflow problem, not just the proposed UI.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Reading experience
+        - Themes
+        - Format support
+        - Performance
+        - Accessibility
+        - Multi-pane
+        - Persistence / snapshots
+        - Other
+    validations:
+      required: true
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Checks
+      options:
+        - label: This request keeps Doc Viewer read-only and offline.
+          required: true
+        - label: I searched existing issues for a duplicate.
+          required: true

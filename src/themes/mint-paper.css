@@ -1,0 +1,56 @@
+/* @docviewer-theme
+{
+  "id": "mint-paper",
+  "name": "Mint Paper",
+  "appearance": "light",
+  "description": "Soft mint-white with a deep green accent. Fresh and calm.",
+  "author": "Day For Nite",
+  "version": "1.0.0",
+  "order": 14,
+  "swatches": [
+    "#EDF4EF",
+    "#F6FAF7",
+    "#22302A",
+    "#4F7D63"
+  ]
+}
+*/
+:root {
+  --dv-accent: #4A785F;
+  --dv-accent-text: #F6FAF7;
+  --dv-bg: #EDF4EF;
+  --dv-bg-alt: #E7EFE9;
+  --dv-border: #D2E0D6;
+  --dv-border-strong: #C0D2C6;
+  --dv-code-bg: #E3ECE6;
+  --dv-code-text: #2C3A33;
+  --dv-font-body: "Inter Variable", "Segoe UI", system-ui, sans-serif;
+  --dv-font-mono: "JetBrains Mono Variable", Consolas, monospace;
+  --dv-font-ui: "Inter Variable", "Segoe UI", system-ui, sans-serif;
+  --dv-hl-amber: rgba(185, 140, 75, 0.30);
+  --dv-hl-rose: rgba(170, 115, 125, 0.25);
+  --dv-hl-sage: rgba(79, 125, 99, 0.28);
+  --dv-hl-sky: rgba(70, 130, 160, 0.24);
+  --dv-hl-violet: rgba(135, 120, 170, 0.24);
+  --dv-inset: #E3ECE6;
+  --dv-letter-spacing: 0.005em;
+  --dv-line-height: 1.72;
+  --dv-link: #3F6B52;
+  --dv-measure: 68ch;
+  --dv-paragraph-gap: 0.9em;
+  --dv-quote: #53655B;
+  --dv-radius-lg: 16px;
+  --dv-radius-md: 12px;
+  --dv-radius-sm: 6px;
+  --dv-reading-size: 18px;
+  --dv-scrollbar: #CBDAD0;
+  --dv-scrollbar-hover: #A9B8AE;
+  --dv-selection: rgba(79, 125, 99, 0.20);
+  --dv-shadow: 0 12px 32px rgba(40, 60, 45, 0.12);
+  --dv-surface: #F6FAF7;
+  --dv-surface-alt: #EFF5F1;
+  --dv-text: #22302A;
+  --dv-text-disabled: #A9B8AE;
+  --dv-text-secondary: #53655B;
+  --dv-text-tertiary: #7E9085;
+}

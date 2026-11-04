@@ -1,0 +1,56 @@
+/* @docviewer-theme
+{
+  "id": "midnight-slate",
+  "name": "Midnight Slate",
+  "appearance": "dark",
+  "description": "Cool slate blue with a quiet steel-blue accent.",
+  "author": "Day For Nite",
+  "version": "1.0.0",
+  "order": 2,
+  "swatches": [
+    "#0E1318",
+    "#161E26",
+    "#D5DEE7",
+    "#7FAFC4"
+  ]
+}
+*/
+:root {
+  --dv-accent: #7FAFC4;
+  --dv-accent-text: #0B1015;
+  --dv-bg: #0E1318;
+  --dv-bg-alt: #10161C;
+  --dv-border: #22303B;
+  --dv-border-strong: #2B3B48;
+  --dv-code-bg: #111820;
+  --dv-code-text: #C6D3DE;
+  --dv-font-body: "Inter Variable", "Segoe UI", system-ui, sans-serif;
+  --dv-font-mono: "JetBrains Mono Variable", Consolas, monospace;
+  --dv-font-ui: "Inter Variable", "Segoe UI", system-ui, sans-serif;
+  --dv-hl-amber: rgba(214, 166, 110, 0.28);
+  --dv-hl-rose: rgba(190, 140, 155, 0.28);
+  --dv-hl-sage: rgba(132, 170, 150, 0.28);
+  --dv-hl-sky: rgba(127, 175, 196, 0.30);
+  --dv-hl-violet: rgba(166, 151, 200, 0.28);
+  --dv-inset: #111820;
+  --dv-letter-spacing: 0.005em;
+  --dv-line-height: 1.72;
+  --dv-link: #9CC6D8;
+  --dv-measure: 68ch;
+  --dv-paragraph-gap: 0.9em;
+  --dv-quote: #A3B0BD;
+  --dv-radius-lg: 16px;
+  --dv-radius-md: 12px;
+  --dv-radius-sm: 6px;
+  --dv-reading-size: 18px;
+  --dv-scrollbar: #22303B;
+  --dv-scrollbar-hover: #46525E;
+  --dv-selection: rgba(127, 175, 196, 0.28);
+  --dv-shadow: 0 18px 48px rgba(0, 0, 0, 0.38);
+  --dv-surface: #161E26;
+  --dv-surface-alt: #1A232C;
+  --dv-text: #D5DEE7;
+  --dv-text-disabled: #46525E;
+  --dv-text-secondary: #A3B0BD;
+  --dv-text-tertiary: #6F7D8B;
+}

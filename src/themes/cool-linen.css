@@ -1,0 +1,56 @@
+/* @docviewer-theme
+{
+  "id": "cool-linen",
+  "name": "Cool Linen",
+  "appearance": "light",
+  "description": "Cool off-white with a slate-blue accent. Crisp and quiet.",
+  "author": "Day For Nite",
+  "version": "1.0.0",
+  "order": 12,
+  "swatches": [
+    "#F4F6F8",
+    "#FBFCFD",
+    "#23282D",
+    "#3E6F8F"
+  ]
+}
+*/
+:root {
+  --dv-accent: #3E6F8F;
+  --dv-accent-text: #FBFCFD;
+  --dv-bg: #F4F6F8;
+  --dv-bg-alt: #EEF1F4;
+  --dv-border: #D7DEE4;
+  --dv-border-strong: #C5CED6;
+  --dv-code-bg: #E8EDF1;
+  --dv-code-text: #2E353B;
+  --dv-font-body: "Inter Variable", "Segoe UI", system-ui, sans-serif;
+  --dv-font-mono: "JetBrains Mono Variable", Consolas, monospace;
+  --dv-font-ui: "Inter Variable", "Segoe UI", system-ui, sans-serif;
+  --dv-hl-amber: rgba(190, 145, 75, 0.32);
+  --dv-hl-rose: rgba(175, 115, 125, 0.26);
+  --dv-hl-sage: rgba(105, 145, 110, 0.28);
+  --dv-hl-sky: rgba(62, 111, 143, 0.26);
+  --dv-hl-violet: rgba(140, 120, 175, 0.24);
+  --dv-inset: #E8EDF1;
+  --dv-letter-spacing: 0.005em;
+  --dv-line-height: 1.72;
+  --dv-link: #356581;
+  --dv-measure: 68ch;
+  --dv-paragraph-gap: 0.9em;
+  --dv-quote: #58626B;
+  --dv-radius-lg: 16px;
+  --dv-radius-md: 12px;
+  --dv-radius-sm: 6px;
+  --dv-reading-size: 18px;
+  --dv-scrollbar: #D3DAE0;
+  --dv-scrollbar-hover: #AAB4BC;
+  --dv-selection: rgba(62, 111, 143, 0.20);
+  --dv-shadow: 0 12px 32px rgba(40, 55, 70, 0.12);
+  --dv-surface: #FBFCFD;
+  --dv-surface-alt: #F1F4F7;
+  --dv-text: #23282D;
+  --dv-text-disabled: #AAB4BC;
+  --dv-text-secondary: #58626B;
+  --dv-text-tertiary: #828D96;
+}

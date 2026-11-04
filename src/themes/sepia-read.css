@@ -1,0 +1,56 @@
+/* @docviewer-theme
+{
+  "id": "sepia-read",
+  "name": "Sepia Read",
+  "appearance": "light",
+  "description": "Classic warm sepia for long reading sessions.",
+  "author": "Day For Nite",
+  "version": "1.0.0",
+  "order": 13,
+  "swatches": [
+    "#F2E8D5",
+    "#F8F0DF",
+    "#3A3226",
+    "#8B5E3C"
+  ]
+}
+*/
+:root {
+  --dv-accent: #8B5E3C;
+  --dv-accent-text: #F8F0DF;
+  --dv-bg: #F2E8D5;
+  --dv-bg-alt: #EDE2CC;
+  --dv-border: #DCCDB4;
+  --dv-border-strong: #CCBBA0;
+  --dv-code-bg: #EADFCB;
+  --dv-code-text: #453A2C;
+  --dv-font-body: "Inter Variable", "Segoe UI", system-ui, sans-serif;
+  --dv-font-mono: "JetBrains Mono Variable", Consolas, monospace;
+  --dv-font-ui: "Inter Variable", "Segoe UI", system-ui, sans-serif;
+  --dv-hl-amber: rgba(190, 140, 70, 0.34);
+  --dv-hl-rose: rgba(170, 115, 120, 0.26);
+  --dv-hl-sage: rgba(115, 145, 105, 0.28);
+  --dv-hl-sky: rgba(105, 145, 170, 0.24);
+  --dv-hl-violet: rgba(145, 125, 170, 0.24);
+  --dv-inset: #EADFCB;
+  --dv-letter-spacing: 0.005em;
+  --dv-line-height: 1.72;
+  --dv-link: #7A4F30;
+  --dv-measure: 68ch;
+  --dv-paragraph-gap: 0.9em;
+  --dv-quote: #6A5E4D;
+  --dv-radius-lg: 16px;
+  --dv-radius-md: 12px;
+  --dv-radius-sm: 6px;
+  --dv-reading-size: 18px;
+  --dv-scrollbar: #D8C8AE;
+  --dv-scrollbar-hover: #B8AA94;
+  --dv-selection: rgba(139, 94, 60, 0.22);
+  --dv-shadow: 0 12px 32px rgba(70, 55, 35, 0.14);
+  --dv-surface: #F8F0DF;
+  --dv-surface-alt: #F4EBD9;
+  --dv-text: #3A3226;
+  --dv-text-disabled: #B8AA94;
+  --dv-text-secondary: #6A5E4D;
+  --dv-text-tertiary: #857660;
+}

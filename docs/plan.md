@@ -1,7 +1,23 @@
-# Doc Viewer v0.1.0 Implementation Plan
+# Doc Viewer Implementation Plan
+
+> **Current release: 0.2.0.** The 0.2.0 scope is the approved list in
+> `docs/improvement-suggestions.md`; how each item was built is in
+> `docs/improvement-implementation-guide.md`, and what shipped is in
+> `CHANGELOG.md`. The sections below record the original proof of concept.
 
 This plan records the path from an empty folder to a testable Windows proof of
 concept. It is a working document; update it when scope changes.
+
+## v0.1.1 scope
+
+- [x] Outline selections animate to the target section over two seconds with
+      ease-in and ease-out velocity, aligned to the top of the reading pane.
+- [x] Spreadsheet columns and rows can be resized by dragging a divider;
+      double-clicking a column divider auto-fits it, and double-clicking a row
+      divider resets its height.
+- [x] A one-click Wrap toggle expands cells so full contents are visible.
+- [x] Open panes are not restored across launches. Every launch starts with an
+      empty reading room; only documents opened in that launch appear.
 
 ## Goal
 
@@ -69,8 +85,7 @@ fresh machine.
 ### Phase 6: Repository governance
 
 - [x] MIT license.
-- [ ] `AGENTS.md` with attribution guidance and engineering rules. **Blocked:
-      writing this file requires explicit approval in the agent harness.**
+- [x] `AGENTS.md` with attribution guidance and engineering rules.
 - [x] README, CONTRIBUTING, SECURITY, CODE_OF_CONDUCT.
 - [x] Architecture, theming, licensing, testing, and release docs.
 - [x] GitHub issue templates, pull-request template, CI, and Dependabot config.
@@ -92,7 +107,7 @@ fresh machine.
    under two seconds on the test machine.
 2. Markdown opens rendered, with an outline; DOCX, XLSX/XLS/ODS/CSV, PDF, XML,
    HTML, text, and code open without editing capability.
-3. Themes switch live; all 14 built-in themes pass contrast checks; custom themes
+3. Themes switch live; all 16 built-in themes pass contrast checks; custom themes
    export and import.
 4. Highlights persist across restarts and never modify the source file.
 5. Multi-pane tiling works for two to eight documents.
@@ -108,7 +123,6 @@ fresh machine.
 - DOCX rendering fidelity for complex layouts.
 - Light-theme contrast is tight; every new color needs verification.
 - Installer is unsigned in v0.1.0; SmartScreen may warn.
-- AGENTS.md approval is a harness constraint, not a product issue.
 
 ## Out of scope for v0.1.0
 

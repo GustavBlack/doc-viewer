@@ -3,49 +3,67 @@ import {
   ArrowSquareOut,
   Copy,
   DotsThree,
+  DownloadSimple,
   FolderOpen,
+  Printer,
+  TextT,
   X,
-} from '@phosphor-icons/react';
+} from './ui/icons';
 import { useEffect, useRef, useState } from 'react';
 
+import { printPane } from '../app/actions';
+import { ENCODING_CHOICES } from '../lib/defaults';
+import { displayPath } from '../lib/files';
+import { highlightsToMarkdown } from '../lib/highlightExport';
 import * as platform from '../lib/platform';
-import { useAppStore } from '../store/appStore';
 import type { Pane } from '../lib/types';
+import { useAppStore } from '../store/appStore';
+import { menuKeyNavigation } from './ui/Menu';
+
+const TEXT_KINDS = new Set(['markdown', 'html', 'text', 'code', 'xml', 'notebook', 'spreadsheet']);
+
+export function exportHighlights(pane: Pane): void {
+  const name = pane.file.name.replace(/\.[^.]+$/, '');
+  void platform
+    .exportText('highlights', `${name} highlights.md`, highlightsToMarkdown(pane.file.name, pane.file.path, pane.highlights))
+    .then((path) => {
+      if (path) useAppStore.getState().toast('Highlights exported.', 'success');
+    })
+    .catch((error: unknown) => useAppStore.getState().toast((error as Error).message ?? String(error), 'error'));
+}
 
 export default function PaneMenu({ pane }: { pane: Pane }) {
   const [open, setOpen] = useState(false);
+  const [encodings, setEncodings] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
+  const desktop = platform.IS_TAURI && !pane.file.webFile;
 
   useEffect(() => {
     if (!open) return;
+    rootRef.current?.querySelector<HTMLElement>('[role="menuitem"]:not(:disabled)')?.focus();
     const onPointerDown = (event: PointerEvent) => {
       if (!rootRef.current?.contains(event.target as Node)) setOpen(false);
     };
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setOpen(false);
+      if (event.key === 'Escape') {
+        event.stopPropagation();
+        setOpen(false);
+      }
     };
-    window.addEventListener('pointerdown', onPointerDown);
-    window.addEventListener('keydown', onKeyDown);
+    window.addEventListener('pointerdown', onPointerDown, true);
+    window.addEventListener('keydown', onKeyDown, true);
     return () => {
-      window.removeEventListener('pointerdown', onPointerDown);
-      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('pointerdown', onPointerDown, true);
+      window.removeEventListener('keydown', onKeyDown, true);
     };
   }, [open]);
 
-  const copyPath = () => {
-    void navigator.clipboard.writeText(pane.file.path).then(
-      () => useAppStore.getState().toast('File path copied.', 'success'),
-      () => useAppStore.getState().toast('Could not copy the file path.', 'error'),
-    );
+  const run = (action: () => void) => () => {
+    action();
+    setOpen(false);
+    setEncodings(false);
   };
-
-  const reload = () => {
-    useAppStore.getState().updatePane(pane.id, {
-      error: null,
-      loading: true,
-      reloadNonce: pane.reloadNonce + 1,
-    });
-  };
+  const fail = (error: unknown) => useAppStore.getState().toast((error as Error)?.message ?? String(error), 'error');
 
   return (
     <div className="pane-menu-root" ref={rootRef}>
@@ -62,66 +80,82 @@ export default function PaneMenu({ pane }: { pane: Pane }) {
       </button>
 
       {open && (
-        <div className="pane-menu" role="menu">
-          <button
-            type="button"
-            className="pane-menu-item"
-            disabled={!platform.IS_TAURI}
-            onClick={() => {
-              void platform.revealInExplorer(pane.file.path);
-              setOpen(false);
-            }}
-          >
-            <FolderOpen size={15} />
-            Reveal in Explorer
-          </button>
-          <button
-            type="button"
-            className="pane-menu-item"
-            disabled={!platform.IS_TAURI}
-            onClick={() => {
-              void platform.openWithDefaultApp(pane.file.path);
-              setOpen(false);
-            }}
-          >
-            <ArrowSquareOut size={15} />
-            Open with Default App
-          </button>
-          <button
-            type="button"
-            className="pane-menu-item"
-            onClick={() => {
-              copyPath();
-              setOpen(false);
-            }}
-          >
-            <Copy size={15} />
-            Copy File Path
-          </button>
-          <div className="pane-menu-separator" />
-          <button
-            type="button"
-            className="pane-menu-item"
-            onClick={() => {
-              reload();
-              setOpen(false);
-            }}
-          >
-            <ArrowClockwise size={15} />
-            Reload Document
-          </button>
-          <div className="pane-menu-separator" />
-          <button
-            type="button"
-            className="pane-menu-item pane-menu-item-danger"
-            onClick={() => {
-              void useAppStore.getState().closePane(pane.id);
-              setOpen(false);
-            }}
-          >
-            <X size={15} />
-            Close Pane
-          </button>
+        <div className="pane-menu" role="menu" onKeyDown={menuKeyNavigation}>
+          {encodings ? (
+            <>
+              <div className="context-heading">Reopen with encoding</div>
+              {ENCODING_CHOICES.map((choice) => (
+                <button
+                  type="button"
+                  role="menuitem"
+                  key={choice.value}
+                  className={`pane-menu-item ${pane.detectedEncoding === choice.value ? 'is-checked' : ''}`}
+                  onClick={run(() => useAppStore.getState().updatePane(pane.id, { encoding: choice.value, loading: true, error: null }))}
+                >
+                  <span className="menu-item-icon">{pane.detectedEncoding === choice.value ? '✓' : ''}</span>
+                  {choice.label}
+                </button>
+              ))}
+              <div className="pane-menu-separator" />
+              <button
+                type="button"
+                role="menuitem"
+                className="pane-menu-item"
+                onClick={run(() => useAppStore.getState().updatePane(pane.id, { encoding: null, loading: true, error: null }))}
+              >
+                Detect automatically
+              </button>
+            </>
+          ) : (
+            <>
+              <button type="button" role="menuitem" className="pane-menu-item" disabled={!desktop} onClick={run(() => void platform.revealInExplorer(pane.file.path).catch(fail))}>
+                <FolderOpen size={15} />
+                Reveal in Explorer
+              </button>
+              <button type="button" role="menuitem" className="pane-menu-item" disabled={!desktop} onClick={run(() => void platform.openWithDefaultApp(pane.file.path).catch(fail))}>
+                <ArrowSquareOut size={15} />
+                Open with Default App
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                className="pane-menu-item"
+                onClick={run(() =>
+                  void navigator.clipboard.writeText(displayPath(pane.file.path)).then(
+                    () => useAppStore.getState().toast('File path copied.', 'success'),
+                    () => useAppStore.getState().toast('Could not copy the file path.', 'error'),
+                  ),
+                )}
+              >
+                <Copy size={15} />
+                Copy File Path
+              </button>
+              <div className="pane-menu-separator" />
+              {TEXT_KINDS.has(pane.file.kind) && (
+                <button type="button" role="menuitem" className="pane-menu-item" onClick={() => setEncodings(true)}>
+                  <TextT size={15} />
+                  Reopen with Encoding…
+                </button>
+              )}
+              <button type="button" role="menuitem" className="pane-menu-item" disabled={pane.highlights.length === 0} onClick={run(() => exportHighlights(pane))}>
+                <DownloadSimple size={15} />
+                Export Highlights…
+              </button>
+              <button type="button" role="menuitem" className="pane-menu-item" onClick={run(() => printPane(pane.id))}>
+                <Printer size={15} />
+                Print…
+              </button>
+              <button type="button" role="menuitem" className="pane-menu-item" onClick={run(() => useAppStore.getState().reloadPane(pane.id))}>
+                <ArrowClockwise size={15} />
+                Reload Document
+              </button>
+              <div className="pane-menu-separator" />
+              <button type="button" role="menuitem" className="pane-menu-item pane-menu-item-danger" onClick={run(() => void useAppStore.getState().closePane(pane.id))}>
+                <X size={15} />
+                Close Pane
+              </button>
+            </>
+          )}
         </div>
       )}
     </div>

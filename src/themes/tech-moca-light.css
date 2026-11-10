@@ -1,0 +1,57 @@
+/* @docviewer-theme
+{
+  "id": "tech-moca-light",
+  "name": "Tech Moca Light",
+  "appearance": "light",
+  "description": "Greige paper, ink chrome, tan links. The Moca branch by day.",
+  "author": "Gustav Rlo",
+  "version": "1.0.0",
+  "order": 92,
+  "branch": "moca",
+  "swatches": [
+    "#ECE9E2",
+    "#F4F2EC",
+    "#201F1B",
+    "#6E6144"
+  ]
+}
+*/
+:root {
+  --dv-accent: #201F1B;
+  --dv-accent-text: #F4F2EC;
+  --dv-bg: #ECE9E2;
+  --dv-bg-alt: #E4E1D9;
+  --dv-border: #D8D4CA;
+  --dv-border-strong: #C6C1B5;
+  --dv-code-bg: #E2DFD7;
+  --dv-code-text: #3A3833;
+  --dv-font-body: "Inter Variable", "Segoe UI", system-ui, sans-serif;
+  --dv-font-mono: "JetBrains Mono Variable", Consolas, monospace;
+  --dv-font-ui: "Saira Condensed", "Inter Variable", "Segoe UI", sans-serif;
+  --dv-hl-amber: rgba(158, 124, 52, 0.30);
+  --dv-hl-rose: rgba(168, 94, 86, 0.28);
+  --dv-hl-sage: rgba(96, 128, 88, 0.30);
+  --dv-hl-sky: rgba(94, 122, 148, 0.26);
+  --dv-hl-violet: rgba(122, 102, 148, 0.26);
+  --dv-inset: #E2DFD7;
+  --dv-letter-spacing: 0.005em;
+  --dv-line-height: 1.65;
+  --dv-link: #6E6144;
+  --dv-measure: 70ch;
+  --dv-paragraph-gap: 0.85em;
+  --dv-quote: #55524C;
+  --dv-radius-lg: 12px;
+  --dv-radius-md: 8px;
+  --dv-radius-sm: 4px;
+  --dv-reading-size: 17px;
+  --dv-scrollbar: #C9C4B8;
+  --dv-scrollbar-hover: #A8A295;
+  --dv-selection: rgba(110, 97, 68, 0.22);
+  --dv-shadow: 0 10px 30px rgba(58, 52, 40, 0.16);
+  --dv-surface: #F4F2EC;
+  --dv-surface-alt: #E6E3DB;
+  --dv-text: #201F1B;
+  --dv-text-disabled: #B0ACA2;
+  --dv-text-secondary: #55524C;
+  --dv-text-tertiary: #837F77;
+}

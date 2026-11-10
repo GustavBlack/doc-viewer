@@ -3,6 +3,7 @@ use serde_json::Value;
 use std::fs;
 use std::io::Write;
 use std::path::{Path, PathBuf};
+use std::sync::{Mutex, OnceLock};
 use tauri::{AppHandle, Manager};
 
 const MAX_STORE_BYTES: usize = 4 * 1024 * 1024;
@@ -10,6 +11,18 @@ const MAX_HISTORY_BYTES: usize = 2 * 1024 * 1024;
 const MAX_TEXT_BYTES: usize = 32 * 1024 * 1024;
 const MAX_THEME_BYTES: usize = 256 * 1024;
 const MAX_SNAPSHOT_BYTES: usize = 32 * 1024 * 1024;
+/// History records kept before position-only records are pruned.
+const HISTORY_KEEP: usize = 500;
+
+static DATA_DIR: OnceLock<PathBuf> = OnceLock::new();
+static RECOVERED: Mutex<Vec<String>> = Mutex::new(Vec::new());
+
+#[derive(Debug, Clone, Serialize)]
+pub struct ImportedText {
+    pub path: String,
+    pub name: String,
+    pub contents: String,
+}
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ThemeFile {
@@ -25,15 +38,24 @@ pub struct StorageInfo {
     pub bytes: u64,
 }
 
+fn ensure_dirs(dir: &Path) -> Result<(), String> {
+    fs::create_dir_all(dir).map_err(|error| error.to_string())?;
+    fs::create_dir_all(dir.join("history")).map_err(|error| error.to_string())?;
+    fs::create_dir_all(dir.join("themes")).map_err(|error| error.to_string())?;
+    Ok(())
+}
+
+/// The per-user data folder. Created once, then cached.
 pub fn data_dir(app: &AppHandle) -> Result<PathBuf, String> {
+    if let Some(dir) = DATA_DIR.get() {
+        return Ok(dir.clone());
+    }
     let dir = app
         .path()
         .app_data_dir()
         .map_err(|error| format!("Could not resolve the app data folder: {error}"))?;
-
-    fs::create_dir_all(&dir).map_err(|error| error.to_string())?;
-    fs::create_dir_all(dir.join("history")).map_err(|error| error.to_string())?;
-    fs::create_dir_all(dir.join("themes")).map_err(|error| error.to_string())?;
+    ensure_dirs(&dir)?;
+    let _ = DATA_DIR.set(dir.clone());
     Ok(dir)
 }
 
@@ -109,17 +131,41 @@ fn atomic_write(path: &Path, bytes: &[u8], keep_backup: bool) -> Result<(), Stri
     })
 }
 
+fn read_json(path: &Path) -> Option<Value> {
+    serde_json::from_slice(&fs::read(path).ok()?).ok()
+}
+
+/// Read a JSON store file. A corrupt file is set aside and the backup is used
+/// instead, so one damaged file never blocks start-up.
+pub fn read_store_file(path: &Path, key: &str) -> Option<Value> {
+    if !path.exists() {
+        return None;
+    }
+    if let Some(value) = read_json(path) {
+        return Some(value);
+    }
+    let stamp = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|elapsed| elapsed.as_secs())
+        .unwrap_or(0);
+    let _ = fs::rename(path, path.with_extension(format!("corrupt-{stamp}.json")));
+    if let Ok(mut recovered) = RECOVERED.lock() {
+        recovered.push(key.to_string());
+    }
+    read_json(&path.with_extension("bak"))
+}
+
 pub fn store_get(app: &AppHandle, key: &str) -> Result<Option<Value>, String> {
     validate_store_key(key)?;
     let path = data_dir(app)?.join(format!("{key}.json"));
-    if !path.exists() {
-        return Ok(None);
-    }
+    Ok(read_store_file(&path, key))
+}
 
-    let bytes = fs::read(&path).map_err(|error| error.to_string())?;
-    serde_json::from_slice(&bytes)
-        .map(Some)
-        .map_err(|error| format!("Stored settings are not valid JSON: {error}"))
+pub fn take_recovery_notices() -> Vec<String> {
+    RECOVERED
+        .lock()
+        .map(|mut list| std::mem::take(&mut *list))
+        .unwrap_or_default()
 }
 
 pub fn store_set(app: &AppHandle, key: &str, value: &Value) -> Result<(), String> {
@@ -130,15 +176,6 @@ pub fn store_set(app: &AppHandle, key: &str, value: &Value) -> Result<(), String
     }
     let path = data_dir(app)?.join(format!("{key}.json"));
     atomic_write(&path, &serialized, true)
-}
-
-pub fn store_delete(app: &AppHandle, key: &str) -> Result<(), String> {
-    validate_store_key(key)?;
-    let path = data_dir(app)?.join(format!("{key}.json"));
-    if path.exists() {
-        fs::remove_file(&path).map_err(|error| error.to_string())?;
-    }
-    Ok(())
 }
 
 pub fn history_get(app: &AppHandle, key: &str) -> Result<Option<Value>, String> {
@@ -162,15 +199,6 @@ pub fn history_put(app: &AppHandle, key: &str, value: &Value) -> Result<(), Stri
     }
     let path = data_dir(app)?.join("history").join(format!("{key}.json"));
     atomic_write(&path, &serialized, false)
-}
-
-pub fn history_delete(app: &AppHandle, key: &str) -> Result<(), String> {
-    validate_history_key(key)?;
-    let path = data_dir(app)?.join("history").join(format!("{key}.json"));
-    if path.exists() {
-        fs::remove_file(&path).map_err(|error| error.to_string())?;
-    }
-    Ok(())
 }
 
 pub fn history_clear(app: &AppHandle) -> Result<usize, String> {
@@ -231,6 +259,80 @@ pub fn history_import(app: &AppHandle, records: &[Value]) -> Result<usize, Strin
     Ok(imported)
 }
 
+fn history_records(dir: &Path) -> Vec<(PathBuf, Value)> {
+    let Ok(entries) = fs::read_dir(dir) else {
+        return Vec::new();
+    };
+    entries
+        .flatten()
+        .map(|entry| entry.path())
+        .filter(|path| path.extension().and_then(|value| value.to_str()) == Some("json"))
+        .filter_map(|path| read_json(&path).map(|value| (path, value)))
+        .collect()
+}
+
+/// A history record whose content fingerprint matches and whose stored path no
+/// longer exists: the same document, moved or renamed.
+pub fn history_find_by_fingerprint(
+    app: &AppHandle,
+    fingerprint: &str,
+) -> Result<Option<Value>, String> {
+    if fingerprint.is_empty() {
+        return Ok(None);
+    }
+    let dir = data_dir(app)?.join("history");
+    Ok(history_records(&dir)
+        .into_iter()
+        .map(|(_, value)| value)
+        .filter(|value| value.get("fingerprint").and_then(Value::as_str) == Some(fingerprint))
+        .find(|value| {
+            value
+                .get("path")
+                .and_then(Value::as_str)
+                .map(|path| !Path::new(path).exists())
+                .unwrap_or(false)
+        }))
+}
+
+fn has_highlights(value: &Value) -> bool {
+    value
+        .get("highlights")
+        .and_then(Value::as_array)
+        .is_some_and(|list| !list.is_empty())
+}
+
+/// Keep the history folder bounded: above `keep` records, delete the oldest
+/// records that hold no highlights. Records with highlights are never pruned.
+pub fn prune_history_dir(dir: &Path, keep: usize) -> usize {
+    let mut records = history_records(dir);
+    if records.len() <= keep {
+        return 0;
+    }
+    records.sort_by_key(|(_, value)| value.get("lastOpened").and_then(Value::as_u64).unwrap_or(0));
+    let mut excess = records.len() - keep;
+    let mut removed = 0;
+    for (path, value) in records {
+        if excess == 0 {
+            break;
+        }
+        if has_highlights(&value) {
+            continue;
+        }
+        if fs::remove_file(&path).is_ok() {
+            removed += 1;
+            excess -= 1;
+        }
+    }
+    removed
+}
+
+pub fn prune_history(app: &AppHandle) -> usize {
+    match data_dir(app) {
+        Ok(dir) => prune_history_dir(&dir.join("history"), HISTORY_KEEP),
+        Err(_) => 0,
+    }
+}
+
 pub fn themes_list(app: &AppHandle) -> Result<Vec<ThemeFile>, String> {
     let dir = data_dir(app)?.join("themes");
     let mut themes = Vec::new();
@@ -285,13 +387,23 @@ pub fn themes_delete(app: &AppHandle, id: &str) -> Result<(), String> {
     Ok(())
 }
 
-pub fn read_text_file(path: &Path) -> Result<String, String> {
+pub fn read_text_file(path: &Path) -> Result<ImportedText, String> {
     validate_text_path(path)?;
     let metadata = fs::metadata(path).map_err(|error| error.to_string())?;
     if metadata.len() > MAX_TEXT_BYTES as u64 {
         return Err("That file is too large to import.".to_string());
     }
-    fs::read_to_string(path).map_err(|error| error.to_string())
+    let bytes = fs::read(path).map_err(|error| error.to_string())?;
+    let (contents, _) = crate::text::decode(&bytes, None);
+    Ok(ImportedText {
+        path: path.to_string_lossy().into_owned(),
+        name: path
+            .file_name()
+            .and_then(|value| value.to_str())
+            .unwrap_or_default()
+            .to_string(),
+        contents: contents.trim_start_matches('\u{feff}').to_string(),
+    })
 }
 
 pub fn write_text_file(path: &Path, contents: &str) -> Result<(), String> {
@@ -411,6 +523,47 @@ mod tests {
         assert!(validate_theme_id("warm-ink").is_ok());
         assert!(validate_theme_id("Warm Ink").is_err());
         assert!(validate_theme_id("../evil").is_err());
+    }
+
+    #[test]
+    fn corrupt_store_files_fall_back_to_the_backup() {
+        let dir = crate::paths::tests::temp_dir("store");
+        let path = dir.join("settings.json");
+        fs::write(&path, b"{ not json").unwrap();
+        fs::write(dir.join("settings.bak"), br#"{"defaultThemeId":"warm-ink"}"#).unwrap();
+        let value = read_store_file(&path, "settings").unwrap();
+        assert_eq!(value["defaultThemeId"], "warm-ink");
+        assert!(!path.exists());
+        assert!(fs::read_dir(&dir)
+            .unwrap()
+            .flatten()
+            .any(|entry| entry.file_name().to_string_lossy().contains("corrupt-")));
+        assert!(take_recovery_notices().contains(&"settings".to_string()));
+
+        let other = dir.join("recent.json");
+        fs::write(&other, b"[broken").unwrap();
+        assert!(read_store_file(&other, "recent").is_none());
+    }
+
+    #[test]
+    fn pruning_keeps_highlighted_records() {
+        let dir = crate::paths::tests::temp_dir("prune");
+        for index in 0..6u64 {
+            let highlights = if index == 0 { r#"[{"id":"h"}]"# } else { "[]" };
+            fs::write(
+                dir.join(format!("{index:032x}.json")),
+                format!(r#"{{"lastOpened":{index},"highlights":{highlights}}}"#),
+            )
+            .unwrap();
+        }
+        assert_eq!(prune_history_dir(&dir, 3), 3);
+        let left: Vec<String> = fs::read_dir(&dir)
+            .unwrap()
+            .flatten()
+            .map(|entry| entry.file_name().to_string_lossy().into_owned())
+            .collect();
+        assert_eq!(left.len(), 3);
+        assert!(left.contains(&format!("{:032x}.json", 0)));
     }
 
     #[test]

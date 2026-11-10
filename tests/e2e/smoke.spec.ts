@@ -44,7 +44,7 @@ test.describe('Doc Viewer shell', () => {
     await expect(dialog).toBeVisible();
     await expect(dialog.getByRole('heading', { name: 'Reading surface' })).toBeVisible();
 
-    await dialog.getByRole('button', { name: 'Themes', exact: true }).click();
+    await dialog.getByRole('tab', { name: 'Themes', exact: true }).click();
     await expect(dialog.getByRole('heading', { name: 'Themes', exact: true })).toBeVisible();
     await expect(dialog.getByText('Built-in themes cover warm darks')).toBeVisible();
 

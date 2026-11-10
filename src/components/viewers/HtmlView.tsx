@@ -1,117 +1,57 @@
-import DOMPurify from 'dompurify';
 import { useEffect, useRef, useState } from 'react';
 
-import { useScrollRatio } from '../../hooks/useScrollRatio';
-import { useSmoothWheel } from '../../hooks/useSmoothWheel';
-import { createDomAdapter } from '../../lib/anchors';
-import { getDocAdapter, registerDocAdapter } from '../../lib/docRegistry';
+import { documentImageResolver } from '../../lib/domPost';
 import * as platform from '../../lib/platform';
-import type { OutlineItem } from '../../lib/types';
-import { useAppStore } from '../../store/appStore';
-import ViewerSkeleton from './ViewerSkeleton';
+import { sanitizeDocumentHtml } from '../../lib/sanitize';
+import DocumentSurface from './DocumentSurface';
 import type { ViewerProps } from './viewerTypes';
 
-export default function HtmlView({
-  pane,
-  onOutline,
-  onStats,
-  onLoaded,
-  onError,
-  onScrollRatio,
-}: ViewerProps) {
-  const scrollRef = useRef<HTMLDivElement>(null);
-  const articleRef = useRef<HTMLElement>(null);
-  const [html, setHtml] = useState('');
-  const smoothScroll = useAppStore((state) => state.settings.smoothScroll);
-
-  const callbacks = useRef({ onOutline, onStats, onLoaded, onError, onScrollRatio });
-  callbacks.current = { onOutline, onStats, onLoaded, onError, onScrollRatio };
-
-  useScrollRatio(scrollRef, (ratio) => callbacks.current.onScrollRatio?.(ratio), Boolean(html));
-  useSmoothWheel(scrollRef, smoothScroll, Boolean(html));
+/**
+ * Reader mode for HTML: the body, sanitized, in the reading theme. Document
+ * styles and form controls are removed (C12, O4); the title becomes the
+ * heading when the body has none.
+ */
+export default function HtmlView(props: ViewerProps) {
+  const { pane } = props;
+  const [html, setHtml] = useState<string | null>(null);
+  const [lang, setLang] = useState<string | null>(null);
+  const callbacks = useRef(props);
+  callbacks.current = props;
 
   useEffect(() => {
     let cancelled = false;
-    setHtml('');
+    setHtml(null);
 
     void platform
-      .readDocumentText(pane.file)
-      .then((text) => {
+      .readDocumentText(pane.file, pane.encoding)
+      .then(({ text, encoding }) => {
         if (cancelled) return;
+        callbacks.current.onEncoding?.(encoding);
         const parsed = new DOMParser().parseFromString(text, 'text/html');
-        const clean = DOMPurify.sanitize(parsed.body.innerHTML, {
-          USE_PROFILES: { html: true },
-        });
-        setHtml(
-          clean.trim().length > 0
-            ? clean
-            : '<p class="viewer-empty">This HTML document has no visible body content.</p>',
-        );
-        const plain = parsed.body.textContent ?? '';
-        const words = plain.trim().length > 0 ? plain.trim().split(/\s+/).length : 0;
-        callbacks.current.onStats({ words, minutes: words / 220 });
+        setLang(parsed.documentElement.getAttribute('lang'));
+        let body = parsed.body.innerHTML;
+        const title = parsed.title.trim();
+        if (title && !parsed.body.querySelector('h1')) body = `<h1>${title.replace(/</g, '&lt;')}</h1>${body}`;
+        const clean = sanitizeDocumentHtml(body);
+        setHtml(clean.trim() ? clean : '<p class="viewer-empty">This HTML document has no visible body content.</p>');
       })
       .catch((error: unknown) => {
-        if (!cancelled) {
-          callbacks.current.onError(
-            error instanceof Error ? error.message : 'The HTML file could not be read.',
-          );
-        }
+        if (!cancelled) callbacks.current.onError(error instanceof Error ? error.message : 'The HTML file could not be read.');
       });
 
     return () => {
       cancelled = true;
     };
-  }, [pane.file.key, pane.reloadNonce]);
-
-  useEffect(() => {
-    const root = articleRef.current;
-    const scroll = scrollRef.current;
-    if (!root || !scroll || !html) return;
-
-    const headings = Array.from(root.querySelectorAll<HTMLElement>('h1,h2,h3,h4,h5,h6'));
-    const outline: OutlineItem[] = headings.map((heading, index) => {
-      if (!heading.id) heading.id = `html-h-${index}`;
-      return {
-        id: heading.id,
-        text: heading.textContent?.trim() || `Section ${index + 1}`,
-        level: Number(heading.tagName.slice(1)),
-      };
-    });
-    callbacks.current.onOutline(outline);
-
-    for (const link of Array.from(root.querySelectorAll<HTMLAnchorElement>('a[href]'))) {
-      if (link.getAttribute('href')?.startsWith('#')) continue;
-      link.target = '_blank';
-      link.rel = 'noopener noreferrer';
-    }
-    for (const image of Array.from(root.querySelectorAll<HTMLImageElement>('img'))) {
-      image.loading = 'lazy';
-      image.referrerPolicy = 'no-referrer';
-    }
-
-    const adapter = createDomAdapter(root, scroll);
-    const unregister = registerDocAdapter(pane.id, adapter);
-    adapter.applyHighlights(pane.highlights);
-    requestAnimationFrame(() => adapter.setScrollRatio(pane.scrollRatio));
-    callbacks.current.onLoaded();
-
-    return unregister;
-  }, [html, pane.id]);
-
-  useEffect(() => {
-    getDocAdapter(pane.id)?.applyHighlights(pane.highlights);
-  }, [pane.highlights, pane.id]);
-
-  if (!html) return <ViewerSkeleton kind="html" />;
+  }, [pane.file, pane.reloadNonce, pane.encoding]);
 
   return (
-    <div className="viewer-scroll html-scroll" ref={scrollRef}>
-      <article
-        className="html-body"
-        ref={articleRef}
-        dangerouslySetInnerHTML={{ __html: html }}
-      />
-    </div>
+    <DocumentSurface
+      props={props}
+      html={html}
+      scrollClassName="html-scroll"
+      articleClassName="html-body"
+      lang={lang}
+      features={{ code: true, images: documentImageResolver(pane.file) }}
+    />
   );
 }

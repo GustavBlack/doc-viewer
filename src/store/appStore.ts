@@ -1,15 +1,22 @@
 import { create } from 'zustand';
 
+import { t } from '../i18n';
 import {
+  APP_VERSION,
+  AUTO_SCROLL_SPEEDS,
   DEFAULT_SETTINGS,
-  EXTENSION_THEME_DEFAULTS,
+  FONT_STACKS,
+  SUGGESTED_THEME_PAIRINGS,
 } from '../lib/defaults';
-import { groupForKind } from '../lib/files';
+import { getDocAdapter } from '../lib/docRegistry';
+import { displayPath, groupForKind } from '../lib/files';
 import * as platform from '../lib/platform';
 import { effectivePrefs } from '../lib/prefs';
 import { findTheme, loadBuiltinThemes, parseThemeCss, sanitizeThemeCss } from '../lib/themes';
 import type {
   DocFile,
+  Highlight,
+  HighlightColor,
   HistoryRecord,
   Pane,
   ReadingPrefs,
@@ -18,24 +25,12 @@ import type {
   Snapshot,
   StorageInfo,
   ThemeDef,
+  ToastAction,
   ToastMessage,
 } from '../lib/types';
 import { clamp, debounce, uid } from '../lib/utils';
 
 export type DialogName = 'preferences' | 'about' | 'shortcuts' | 'licenses' | null;
-
-interface SessionPane {
-  path: string;
-  themeId: string;
-  scrollRatio: number;
-  zoom: number;
-  pdfPage: number;
-}
-
-interface SessionData {
-  panes: SessionPane[];
-  activeIndex: number;
-}
 
 interface AppStore {
   ready: boolean;
@@ -46,31 +41,47 @@ interface AppStore {
   panes: Pane[];
   activeId: string | null;
   recent: RecentEntry[];
+  lastSession: string[];
   toasts: ToastMessage[];
   storage: StorageInfo | null;
   dialog: DialogName;
   dialogTab: string | null;
   themeWarnings: string[];
+  lastHighlightColor: HighlightColor;
+  systemDark: boolean;
 
   init(): Promise<void>;
   openFiles(files: DocFile[]): Promise<void>;
   openPaths(paths: string[]): Promise<void>;
+  openPicked(result: platform.StatResult): Promise<void>;
+  pickAndOpen(): Promise<void>;
   openRecent(entry: RecentEntry): Promise<void>;
+  removeRecent(path: string): void;
+  clearRecent(): void;
+  reopenLastSession(): Promise<void>;
+  reportFailures(failures: platform.OpenFailure[]): void;
   closePane(id: string): Promise<void>;
   setActive(id: string): void;
   setPaneTheme(id: string, themeId: string): void;
   updatePane(id: string, patch: Partial<Pane>): void;
-  setHighlights(id: string, highlights: Pane['highlights']): void;
-  addHighlight(id: string, highlight: Pane['highlights'][number]): void;
+  reloadPane(id: string): void;
+  touchHistory(id: string): void;
+  setHighlights(id: string, highlights: Highlight[]): void;
+  addHighlight(id: string, highlight: Highlight): void;
+  updateHighlight(id: string, highlightId: string, patch: Partial<Highlight>): void;
   removeHighlight(id: string, highlightId: string): void;
   setOutline(id: string, outline: Pane['outline']): void;
   setStats(id: string, stats: Pane['stats']): void;
 
   setSettings(patch: Partial<Settings>): void;
   setPrefs(themeId: string, patch: Partial<ReadingPrefs>): void;
+  setGlobalPrefs(patch: Partial<ReadingPrefs>): void;
+  applyPrefsToAllThemes(themeId: string): void;
   resetPrefs(themeId: string): void;
-  setExtensionTheme(group: string, themeId: string): void;
+  setExtensionTheme(group: string, themeId: string | null): void;
+  applySuggestedPairings(): void;
   setDefaultTheme(themeId: string): void;
+  setSystemDark(dark: boolean): void;
 
   importTheme(css: string): Promise<void>;
   deleteTheme(themeId: string): Promise<void>;
@@ -79,7 +90,7 @@ interface AppStore {
   importSnapshot(): Promise<void>;
   refreshStorage(): Promise<void>;
 
-  toast(message: string, tone?: ToastMessage['tone']): void;
+  toast(message: string, tone?: ToastMessage['tone'], action?: ToastAction): void;
   dismissToast(id: string): void;
   openDialog(dialog: DialogName, tab?: string): void;
   closeDialog(): void;
@@ -92,13 +103,17 @@ const SESSION_KEY = 'session';
 const historyTimers = new Map<string, ReturnType<typeof setTimeout>>();
 const toastTimers = new Map<string, ReturnType<typeof setTimeout>>();
 
-function validThemeId(id: string | undefined, themes: ThemeDef[]): string {
+function validThemeId(id: string | undefined | null, themes: ThemeDef[]): string {
   if (id && themes.some((theme) => theme.meta.id === id)) return id;
   if (themes.some((theme) => theme.meta.id === 'warm-ink')) return 'warm-ink';
   return themes[0]?.meta.id ?? 'warm-ink';
 }
 
-function normalizeSettings(raw: unknown, themes: ThemeDef[]): Settings {
+function oneOf<T extends string>(value: unknown, allowed: readonly T[], fallback: T): T {
+  return typeof value === 'string' && (allowed as readonly string[]).includes(value) ? (value as T) : fallback;
+}
+
+export function normalizeSettings(raw: unknown, themes: ThemeDef[]): Settings {
   const base = structuredClone(DEFAULT_SETTINGS);
   if (!raw || typeof raw !== 'object') return base;
 
@@ -106,37 +121,60 @@ function normalizeSettings(raw: unknown, themes: ThemeDef[]): Settings {
   const merged: Settings = {
     ...base,
     ...incoming,
-    version: 1,
-    extensionThemes: {
-      ...base.extensionThemes,
-      ...(incoming.extensionThemes ?? {}),
-    },
+    version: 2,
+    extensionThemes: { ...(incoming.extensionThemes ?? {}) },
+    globalPrefs: { ...(incoming.globalPrefs ?? {}) },
     prefsByTheme: { ...(incoming.prefsByTheme ?? {}) },
     recentLimit: clamp(Number(incoming.recentLimit) || base.recentLimit, 5, 50),
     outlineWidth: clamp(Number(incoming.outlineWidth) || base.outlineWidth, 180, 400),
+    autoScrollSpeed: oneOf(incoming.autoScrollSpeed, AUTO_SCROLL_SPEEDS, base.autoScrollSpeed),
+    shellTheme: oneOf(incoming.shellTheme, ['default', 'active-document'] as const, base.shellTheme),
+    uiDensity: oneOf(incoming.uiDensity, ['compact', 'standard', 'large'] as const, base.uiDensity),
+    appearanceMode: oneOf(incoming.appearanceMode, ['manual', 'system'] as const, base.appearanceMode),
+    smoothScroll: incoming.smoothScroll ?? base.smoothScroll,
+    animations: incoming.animations ?? base.animations,
+    showStatusBar: incoming.showStatusBar ?? base.showStatusBar,
+    rememberThemePerType: incoming.rememberThemePerType ?? base.rememberThemePerType,
+    autoReload: Boolean(incoming.autoReload),
   };
 
   merged.defaultThemeId = validThemeId(merged.defaultThemeId, themes);
+  merged.lightThemeId = validThemeId(merged.lightThemeId, themes);
+  merged.darkThemeId = validThemeId(merged.darkThemeId, themes);
   for (const group of Object.keys(merged.extensionThemes)) {
-    merged.extensionThemes[group] = validThemeId(merged.extensionThemes[group], themes);
+    if (!themes.some((theme) => theme.meta.id === merged.extensionThemes[group])) {
+      delete merged.extensionThemes[group];
+    }
   }
+  const fixFont = (prefs: Partial<ReadingPrefs> | undefined) =>
+    prefs?.fontFamily && !(prefs.fontFamily in FONT_STACKS) ? { ...prefs, fontFamily: 'theme' as const } : prefs;
+  for (const [themeId, prefs] of Object.entries(merged.prefsByTheme)) {
+    merged.prefsByTheme[themeId] = fixFont(prefs) ?? {};
+  }
+  merged.globalPrefs = fixFont(merged.globalPrefs) ?? {};
 
   return merged;
 }
 
-function normalizeRecent(raw: unknown): RecentEntry[] {
+export function normalizeRecent(raw: unknown): RecentEntry[] {
   if (!Array.isArray(raw)) return [];
-  return raw
-    .filter((entry): entry is RecentEntry => {
-      if (!entry || typeof entry !== 'object') return false;
-      const candidate = entry as Partial<RecentEntry>;
-      return typeof candidate.path === 'string' && typeof candidate.name === 'string';
-    })
-    .slice(0, 50);
+  const seen = new Set<string>();
+  const result: RecentEntry[] = [];
+  for (const entry of raw) {
+    if (!entry || typeof entry !== 'object') continue;
+    const candidate = entry as Partial<RecentEntry>;
+    if (typeof candidate.path !== 'string' || typeof candidate.name !== 'string') continue;
+    const path = displayPath(candidate.path);
+    const id = path.toLowerCase();
+    if (seen.has(id)) continue;
+    seen.add(id);
+    result.push({ ...(candidate as RecentEntry), path });
+  }
+  return result.slice(0, 50);
 }
 
 function defaultOutlineOpen(kind: DocFile['kind']): boolean {
-  return kind === 'markdown' || kind === 'docx' || kind === 'pdf' || kind === 'html';
+  return ['markdown', 'docx', 'pdf', 'html', 'epub', 'odt', 'notebook', 'pptx'].includes(kind);
 }
 
 function makePane(file: DocFile, themeId: string, history: HistoryRecord | null): Pane {
@@ -144,22 +182,42 @@ function makePane(file: DocFile, themeId: string, history: HistoryRecord | null)
     id: uid(),
     file,
     themeId,
-    outlineOpen: defaultOutlineOpen(file.kind),
+    outlineOpen: history?.outlineOpen ?? defaultOutlineOpen(file.kind),
+    outlineTouched: typeof history?.outlineOpen === 'boolean',
     highlightsOpen: false,
     findOpen: false,
+    findNonce: 0,
+    findSeed: '',
     highlights: history?.highlights ?? [],
     outline: [],
     stats: history?.stats ?? {},
     scrollRatio: history?.scrollRatio ?? 0,
     zoom: history?.zoom ?? 1,
+    zoomMode: history?.zoomMode ?? (history && history.zoom !== 1 ? 'custom' : 'fit-width'),
     pdfPage: history?.pdfPage ?? 1,
     reloadNonce: 0,
     loading: true,
     error: null,
+    viewMode: history?.viewMode ?? null,
+    wrapLines: false,
+    encoding: history?.encoding ?? null,
+    detectedEncoding: null,
+    changedOnDisk: null,
   };
 }
 
+/** Live scroll position comes from the viewer, not from React state (P8). */
+function liveScrollRatio(pane: Pane): number {
+  const adapter = getDocAdapter(pane.id);
+  try {
+    return adapter ? adapter.getScrollRatio() : pane.scrollRatio;
+  } catch {
+    return pane.scrollRatio;
+  }
+}
+
 function historyRecordFor(pane: Pane): HistoryRecord {
+  const adapter = getDocAdapter(pane.id);
   return {
     key: pane.file.key,
     fileName: pane.file.name,
@@ -168,23 +226,45 @@ function historyRecordFor(pane: Pane): HistoryRecord {
     size: pane.file.size,
     modified: pane.file.modified,
     lastOpened: Date.now(),
-    scrollRatio: pane.scrollRatio,
+    scrollRatio: liveScrollRatio(pane),
     zoom: pane.zoom,
-    pdfPage: pane.pdfPage,
+    zoomMode: pane.zoomMode,
+    pdfPage: adapter?.getPdfPage?.() ?? pane.pdfPage,
     highlights: pane.highlights,
     stats: pane.stats,
+    viewMode: pane.viewMode,
+    ...(pane.outlineTouched ? { outlineOpen: pane.outlineOpen } : {}),
+    ...(pane.file.fingerprint ? { fingerprint: pane.file.fingerprint } : {}),
+    encoding: pane.encoding,
   };
 }
 
+function sortThemes(themes: ThemeDef[]): ThemeDef[] {
+  return themes.sort((left, right) => {
+    if (left.meta.order !== right.meta.order) return left.meta.order - right.meta.order;
+    return left.meta.name.localeCompare(right.meta.name);
+  });
+}
+
 const persistSettings = debounce((settings: Settings) => {
-  void platform.storeSet(SETTINGS_KEY, settings);
+  void platform.storeSet(SETTINGS_KEY, settings).catch(() => undefined);
 }, 250);
 
 const persistRecent = debounce((recent: RecentEntry[]) => {
-  void platform.storeSet(RECENT_KEY, recent);
+  void platform.storeSet(RECENT_KEY, recent).catch(() => undefined);
 }, 300);
 
+const persistSession = debounce((paths: string[]) => {
+  void platform.storeSet(SESSION_KEY, paths).catch(() => undefined);
+}, 400);
+
 export const useAppStore = create<AppStore>((set, get) => {
+  const writeHistory = (paneId: string) => {
+    const pane = get().panes.find((item) => item.id === paneId);
+    if (!pane) return Promise.resolve();
+    return platform.historyPut(pane.file.key, historyRecordFor(pane)).catch(() => undefined);
+  };
+
   const scheduleHistory = (paneId: string) => {
     const existing = historyTimers.get(paneId);
     if (existing) clearTimeout(existing);
@@ -192,35 +272,27 @@ export const useAppStore = create<AppStore>((set, get) => {
       paneId,
       setTimeout(() => {
         historyTimers.delete(paneId);
-        const pane = get().panes.find((item) => item.id === paneId);
-        if (!pane) return;
-        void platform.historyPut(pane.file.key, historyRecordFor(pane)).catch(() => {
-          // History writes are best-effort; the viewer keeps working.
-        });
+        void writeHistory(paneId);
       }, 600),
     );
   };
 
-  const saveSessionNow = () => {
-    const state = get();
-    const session: SessionData = {
-      panes: state.panes.map((pane) => ({
-        path: pane.file.path,
-        themeId: pane.themeId,
-        scrollRatio: pane.scrollRatio,
-        zoom: pane.zoom,
-        pdfPage: pane.pdfPage,
-      })),
-      activeIndex: Math.max(
-        0,
-        state.panes.findIndex((pane) => pane.id === state.activeId),
-      ),
-    };
-    void platform.storeSet(SESSION_KEY, session);
+  const flushHistory = (paneId: string) => {
+    const timer = historyTimers.get(paneId);
+    if (timer) {
+      clearTimeout(timer);
+      historyTimers.delete(paneId);
+    }
+    return writeHistory(paneId);
+  };
+
+  const rememberSession = () => {
+    persistSession(get().panes.map((pane) => pane.file.path).filter((path) => !path.startsWith('web://')));
   };
 
   const addRecent = (file: DocFile) => {
     const state = get();
+    const previous = state.recent.find((item) => item.path.toLowerCase() === file.path.toLowerCase());
     const entry: RecentEntry = {
       path: file.path,
       name: file.name,
@@ -230,24 +302,34 @@ export const useAppStore = create<AppStore>((set, get) => {
       openedAt: Date.now(),
       size: file.size,
       modified: file.modified,
+      ...(previous?.progress !== undefined ? { progress: previous.progress } : {}),
     };
-    const next = [
-      entry,
-      ...state.recent.filter((item) => item.path !== file.path),
-    ].slice(0, state.settings.recentLimit);
+    const next = [entry, ...state.recent.filter((item) => item !== previous)].slice(0, state.settings.recentLimit);
     set({ recent: next });
     persistRecent(next);
+    void platform.addRecentDocument(file.path);
   };
 
-  const flushHistory = (paneId: string) => {
-    const timer = historyTimers.get(paneId);
-    if (timer) {
-      clearTimeout(timer);
-      historyTimers.delete(paneId);
-    }
-    const pane = get().panes.find((item) => item.id === paneId);
-    if (!pane) return Promise.resolve();
-    return platform.historyPut(pane.file.key, historyRecordFor(pane)).catch(() => undefined);
+  const offerHistoryReconnect = async (pane: Pane) => {
+    if (!pane.file.fingerprint || pane.highlights.length > 0) return;
+    const record = await platform.historyFindByFingerprint(pane.file.fingerprint);
+    if (!record || record.key === pane.file.key || !record.highlights?.length) return;
+    get().toast(
+      `This looks like ${record.fileName}, which you read before at another location.`,
+      'info',
+      {
+        label: `Restore ${record.highlights.length} highlight${record.highlights.length === 1 ? '' : 's'}`,
+        run: () => {
+          get().updatePane(pane.id, { highlights: record.highlights });
+          getDocAdapter(pane.id)?.applyHighlights(record.highlights);
+        },
+      },
+    );
+  };
+
+  const saveSettings = (settings: Settings) => {
+    set({ settings });
+    persistSettings(settings);
   };
 
   return {
@@ -259,11 +341,16 @@ export const useAppStore = create<AppStore>((set, get) => {
     panes: [],
     activeId: null,
     recent: [],
+    lastSession: [],
     toasts: [],
     storage: null,
     dialog: null,
     dialogTab: null,
     themeWarnings: [],
+    lastHighlightColor: 'amber',
+    systemDark: typeof window.matchMedia === 'function'
+      ? window.matchMedia('(prefers-color-scheme: dark)').matches
+      : true,
 
     async init() {
       if (get().ready) return;
@@ -275,14 +362,11 @@ export const useAppStore = create<AppStore>((set, get) => {
         const customThemes: ThemeDef[] = [];
 
         try {
-          const customFiles = await platform.customThemesList();
-          for (const file of customFiles) {
+          for (const file of await platform.customThemesList()) {
             try {
               const parsed = parseThemeCss(file.css, false);
               if (themes.some((theme) => theme.meta.id === parsed.theme.meta.id)) {
-                warnings.push(
-                  `${file.file_name}: theme id "${parsed.theme.meta.id}" collides with a built-in theme.`,
-                );
+                warnings.push(`${file.file_name}: theme id "${parsed.theme.meta.id}" collides with a built-in theme.`);
                 continue;
               }
               themes.push(parsed.theme);
@@ -295,95 +379,80 @@ export const useAppStore = create<AppStore>((set, get) => {
         } catch (error) {
           warnings.push(`Could not read custom themes: ${(error as Error).message}`);
         }
+        sortThemes(themes);
 
-        themes.sort((left, right) => {
-          if (left.meta.order !== right.meta.order) return left.meta.order - right.meta.order;
-          return left.meta.name.localeCompare(right.meta.name);
-        });
-
-        const storedSettings = await platform.storeGet<Settings>(SETTINGS_KEY);
-        const settings = normalizeSettings(storedSettings, themes);
-        const storedRecent = await platform.storeGet<RecentEntry[]>(RECENT_KEY);
-        const recent = normalizeRecent(storedRecent).slice(0, settings.recentLimit);
-
-        const panes: Pane[] = [];
-        let activeId: string | null = null;
-
-        if (settings.restoreSession && platform.IS_TAURI) {
-          const session = await platform.storeGet<SessionData>(SESSION_KEY);
-          if (session && Array.isArray(session.panes)) {
-            for (const saved of session.panes) {
-              const files = await platform.statPaths([saved.path]);
-              const file = files[0];
-              if (!file) continue;
-              const history = await platform.historyGet(file.key).catch(() => null);
-              const pane = makePane(file, validThemeId(saved.themeId, themes), history);
-              pane.scrollRatio = clamp(saved.scrollRatio ?? 0, 0, 1);
-              pane.zoom = clamp(saved.zoom ?? 1, 0.5, 3);
-              pane.pdfPage = Math.max(1, saved.pdfPage ?? 1);
-              panes.push(pane);
-            }
-            const activeIndex = clamp(session.activeIndex ?? 0, 0, Math.max(0, panes.length - 1));
-            activeId = panes[activeIndex]?.id ?? null;
+        // One bad file must not stop start-up (O2).
+        const read = async <T,>(key: string): Promise<T | null> => {
+          try {
+            return await platform.storeGet<T>(key);
+          } catch {
+            return null;
           }
-        }
+        };
+        const [storedSettings, storedRecent, storedSession, recovered] = await Promise.all([
+          read<Settings>(SETTINGS_KEY),
+          read<RecentEntry[]>(RECENT_KEY),
+          read<string[]>(SESSION_KEY),
+          platform.storageRecoveryNotices(),
+        ]);
+        const settings = normalizeSettings(storedSettings, themes);
+        const recent = normalizeRecent(storedRecent).slice(0, settings.recentLimit);
+        const lastSession = Array.isArray(storedSession)
+          ? storedSession.filter((path): path is string => typeof path === 'string').map(displayPath)
+          : [];
 
-        let storage: StorageInfo | null = null;
-        try {
-          storage = await platform.storageInfo();
-        } catch {
-          storage = null;
-        }
-
+        // Panes are intentionally never restored automatically. Every launch
+        // starts with an empty reading room; "Reopen last session" is offered.
         set({
           ready: true,
           settings,
           themes,
           customThemes,
           recent,
-          panes,
-          activeId,
-          storage,
+          lastSession,
+          panes: [],
+          activeId: null,
           themeWarnings: warnings,
           initError: null,
         });
 
+        for (const key of recovered) {
+          get().toast(
+            `Your ${key} file could not be read and was restored from a backup or reset. A copy was kept in the data folder.`,
+            'error',
+            { label: 'Open data folder', run: () => void platform.openDataFolder() },
+          );
+        }
         if (warnings.length > 0) {
           get().toast(`${warnings.length} theme warning(s). See Preferences > Themes.`, 'info');
         }
       } catch (error) {
-        set({
-          ready: true,
-          initError: (error as Error).message,
-        });
+        set({ ready: true, initError: (error as Error).message });
       }
     },
 
     async openFiles(files) {
       if (files.length === 0) return;
       const state = get();
-      const existing = new Map(state.panes.map((pane) => [pane.file.path, pane.id]));
-      const created: Pane[] = [];
+      const existing = new Map(state.panes.map((pane) => [pane.file.path.toLowerCase(), pane.id]));
+      const fresh = files.filter((file) => {
+        const open = existing.get(file.path.toLowerCase());
+        if (open) set({ activeId: open });
+        return !open;
+      });
+      if (fresh.length === 0) return;
 
-      for (const file of files) {
-        const alreadyOpen = existing.get(file.path);
-        if (alreadyOpen) {
-          set({ activeId: alreadyOpen });
-          continue;
-        }
+      const histories = await Promise.all(
+        fresh.map((file) => platform.historyGet(file.key).catch(() => null)),
+      );
 
-        const group = groupForKind(file.kind);
+      const created = fresh.map((file, index) => {
         const themeId = validThemeId(
-          state.settings.extensionThemes[group] ?? state.settings.defaultThemeId,
+          state.settings.extensionThemes[groupForKind(file.kind)] ?? selectDefaultTheme(get()).meta.id,
           state.themes,
         );
-        const history = await platform.historyGet(file.key).catch(() => null);
-        const pane = makePane(file, themeId, history);
-        created.push(pane);
-        existing.set(file.path, pane.id);
-      }
-
-      if (created.length === 0) return;
+        return makePane(file, themeId, histories[index]);
+      });
 
       set((current) => ({
         panes: [...current.panes, ...created],
@@ -393,18 +462,53 @@ export const useAppStore = create<AppStore>((set, get) => {
       for (const pane of created) {
         addRecent(pane.file);
         scheduleHistory(pane.id);
+        void offerHistoryReconnect(pane);
       }
-
-      saveSessionNow();
+      rememberSession();
       await platform.growWindowForPanes(get().panes.length);
-      void platform.setNativeTheme(
-        findTheme(get().themes, get().settings.defaultThemeId).meta.appearance,
-      );
     },
 
     async openPaths(paths) {
-      const files = await platform.statPaths(paths);
-      await get().openFiles(files);
+      if (paths.length === 0) return;
+      await get().openPicked(await platform.statPaths(paths));
+    },
+
+    async openPicked(result) {
+      get().reportFailures(result.failures);
+      await get().openFiles(result.files);
+    },
+
+    async pickAndOpen() {
+      try {
+        await get().openPicked(await platform.pickDocuments());
+      } catch (error) {
+        get().toast((error as Error).message || String(error), 'error');
+      }
+    },
+
+    reportFailures(failures) {
+      if (failures.length === 0) return;
+      const openable = failures.length === 1 && platform.IS_TAURI ? failures[0] : null;
+      const action = openable
+        ? {
+            label: t('action.openWithDefault'),
+            run: () =>
+              void platform.openWithDefaultApp(openable.path).catch((error: unknown) =>
+                get().toast(String((error as Error)?.message ?? error), 'error'),
+              ),
+          }
+        : undefined;
+      const message =
+        failures.length === 1
+          ? t('toast.openFailedOne', { name: failures[0].name, reason: failures[0].reason })
+          : t('toast.openFailedMany', {
+              count: failures.length,
+              list: failures
+                .slice(0, 4)
+                .map((failure) => failure.name)
+                .join(', ') + (failures.length > 4 ? '…' : ''),
+            });
+      get().toast(message, 'error', action);
     },
 
     async openRecent(entry) {
@@ -412,34 +516,57 @@ export const useAppStore = create<AppStore>((set, get) => {
         get().toast('Recent files reopen in the desktop app. Choose the file in the browser.', 'info');
         return;
       }
-      const files = await platform.statPaths([entry.path]);
-      if (files.length === 0) {
-        get().toast(`Could not find ${entry.name}. It may have moved.`, 'error');
+      const result = await platform.statPaths([entry.path]);
+      if (result.files.length === 0) {
+        get().toast(`Could not find ${entry.name}. It may have moved.`, 'error', {
+          label: 'Remove from recent',
+          run: () => get().removeRecent(entry.path),
+        });
         return;
       }
-      await get().openFiles(files);
+      await get().openFiles(result.files);
+    },
+
+    removeRecent(path) {
+      const recent = get().recent.filter((item) => item.path !== path);
+      set({ recent });
+      persistRecent(recent);
+    },
+
+    clearRecent() {
+      set({ recent: [] });
+      persistRecent([]);
+    },
+
+    async reopenLastSession() {
+      await get().openPaths(get().lastSession);
     },
 
     async closePane(id) {
       const state = get();
       const index = state.panes.findIndex((pane) => pane.id === id);
       if (index < 0) return;
+      const pane = state.panes[index];
+
+      const progress = liveScrollRatio(pane);
+      const recent = state.recent.map((item) =>
+        item.path === pane.file.path ? { ...item, progress } : item,
+      );
+      set({ recent });
+      persistRecent(recent);
 
       await flushHistory(id);
 
-      const panes = state.panes.filter((pane) => pane.id !== id);
-      let activeId = state.activeId;
-      if (activeId === id) {
-        activeId = panes[Math.min(index, panes.length - 1)]?.id ?? null;
-      }
+      const panes = get().panes.filter((item) => item.id !== id);
+      let activeId = get().activeId;
+      if (activeId === id) activeId = panes[Math.min(index, panes.length - 1)]?.id ?? null;
       set({ panes, activeId });
-      saveSessionNow();
+      rememberSession();
     },
 
     setActive(id) {
       if (get().activeId === id) return;
       set({ activeId: id });
-      saveSessionNow();
     },
 
     setPaneTheme(id, themeId) {
@@ -448,50 +575,64 @@ export const useAppStore = create<AppStore>((set, get) => {
       const pane = state.panes.find((item) => item.id === id);
       if (!pane) return;
 
-      set({
-        panes: state.panes.map((item) =>
-          item.id === id ? { ...item, themeId: theme.meta.id } : item,
-        ),
-      });
+      set({ panes: state.panes.map((item) => (item.id === id ? { ...item, themeId: theme.meta.id } : item)) });
 
       if (state.settings.rememberThemePerType) {
-        const group = groupForKind(pane.file.kind);
-        const settings = {
+        saveSettings({
           ...state.settings,
-          extensionThemes: {
-            ...state.settings.extensionThemes,
-            [group]: theme.meta.id,
-          },
-        };
-        set({ settings });
-        persistSettings(settings);
+          extensionThemes: { ...state.settings.extensionThemes, [groupForKind(pane.file.kind)]: theme.meta.id },
+        });
       }
-
-      void platform.setNativeTheme(theme.meta.appearance);
-      saveSessionNow();
     },
 
     updatePane(id, patch) {
       const state = get();
-      const pane = state.panes.find((item) => item.id === id);
-      if (!pane) return;
-
-      set({
-        panes: state.panes.map((item) => (item.id === id ? { ...item, ...patch } : item)),
-      });
+      if (!state.panes.some((item) => item.id === id)) return;
+      set({ panes: state.panes.map((item) => (item.id === id ? { ...item, ...patch } : item)) });
 
       if (
-        'scrollRatio' in patch ||
         'zoom' in patch ||
+        'zoomMode' in patch ||
         'pdfPage' in patch ||
         'stats' in patch ||
-        'highlights' in patch
+        'highlights' in patch ||
+        'viewMode' in patch ||
+        'outlineOpen' in patch ||
+        'encoding' in patch
       ) {
         scheduleHistory(id);
       }
-      if ('scrollRatio' in patch || 'zoom' in patch || 'pdfPage' in patch) {
-        saveSessionNow();
+    },
+
+    reloadPane(id) {
+      const pane = get().panes.find((item) => item.id === id);
+      if (!pane) return;
+      const scrollRatio = liveScrollRatio(pane);
+      const apply = (file: DocFile) => {
+        const current = get().panes.find((item) => item.id === id);
+        if (!current) return;
+        get().updatePane(id, {
+          file,
+          scrollRatio,
+          loading: true,
+          error: null,
+          changedOnDisk: null,
+          reloadNonce: current.reloadNonce + 1,
+        });
+      };
+      if (!platform.IS_TAURI || pane.file.webFile) {
+        apply(pane.file);
+        return;
       }
+      // Refresh size and date so the change detector settles (U14).
+      void platform.statFile(pane.file.path).then(
+        (meta) => apply({ ...pane.file, size: meta.size, modified: meta.modified }),
+        () => apply(pane.file),
+      );
+    },
+
+    touchHistory(id) {
+      scheduleHistory(id);
     },
 
     setHighlights(id, highlights) {
@@ -501,34 +642,34 @@ export const useAppStore = create<AppStore>((set, get) => {
     addHighlight(id, highlight) {
       const pane = get().panes.find((item) => item.id === id);
       if (!pane) return;
+      set({ lastHighlightColor: highlight.color });
       get().updatePane(id, { highlights: [...pane.highlights, highlight] });
+    },
+
+    updateHighlight(id, highlightId, patch) {
+      const pane = get().panes.find((item) => item.id === id);
+      if (!pane) return;
+      if (patch.color) set({ lastHighlightColor: patch.color });
+      get().updatePane(id, {
+        highlights: pane.highlights.map((item) => (item.id === highlightId ? { ...item, ...patch } : item)),
+      });
     },
 
     removeHighlight(id, highlightId) {
       const pane = get().panes.find((item) => item.id === id);
       if (!pane) return;
-      get().updatePane(id, {
-        highlights: pane.highlights.filter((highlight) => highlight.id !== highlightId),
-      });
+      get().updatePane(id, { highlights: pane.highlights.filter((item) => item.id !== highlightId) });
     },
 
     setOutline(id, outline) {
       const pane = get().panes.find((item) => item.id === id);
       if (!pane) return;
-      const shouldOpen =
-        pane.outlineOpen && outline.length > 0
-          ? true
-          : outline.length > 2 && defaultOutlineOpen(pane.file.kind);
+      // Respect a choice the reader made; otherwise open for long outlines.
+      const outlineOpen = pane.outlineTouched
+        ? pane.outlineOpen
+        : outline.length > 2 && defaultOutlineOpen(pane.file.kind);
       set({
-        panes: get().panes.map((item) =>
-          item.id === id
-            ? {
-                ...item,
-                outline,
-                outlineOpen: shouldOpen,
-              }
-            : item,
-        ),
+        panes: get().panes.map((item) => (item.id === id ? { ...item, outline, outlineOpen } : item)),
       });
     },
 
@@ -538,89 +679,97 @@ export const useAppStore = create<AppStore>((set, get) => {
 
     setSettings(patch) {
       const state = get();
-      const settings: Settings = {
+      saveSettings({
         ...state.settings,
         ...patch,
-        extensionThemes: {
-          ...state.settings.extensionThemes,
-          ...(patch.extensionThemes ?? {}),
-        },
+        extensionThemes: patch.extensionThemes ?? state.settings.extensionThemes,
         prefsByTheme: patch.prefsByTheme ?? state.settings.prefsByTheme,
-      };
-      set({ settings });
-      persistSettings(settings);
+        globalPrefs: patch.globalPrefs ?? state.settings.globalPrefs,
+      });
     },
 
     setPrefs(themeId, patch) {
       const state = get();
-      const existing = state.settings.prefsByTheme[themeId] ?? {};
-      const settings: Settings = {
+      saveSettings({
         ...state.settings,
         prefsByTheme: {
           ...state.settings.prefsByTheme,
-          [themeId]: { ...existing, ...patch },
+          [themeId]: { ...(state.settings.prefsByTheme[themeId] ?? {}), ...patch },
         },
-      };
-      set({ settings });
-      persistSettings(settings);
+      });
+    },
+
+    setGlobalPrefs(patch) {
+      const state = get();
+      saveSettings({ ...state.settings, globalPrefs: { ...state.settings.globalPrefs, ...patch } });
+    },
+
+    applyPrefsToAllThemes(themeId) {
+      const state = get();
+      const theme = findTheme(state.themes, themeId);
+      const current = effectivePrefs(theme, state.settings.prefsByTheme[themeId], state.settings.globalPrefs);
+      // The chosen theme's values become the shared layer; per-theme overrides go.
+      saveSettings({ ...state.settings, globalPrefs: current, prefsByTheme: {} });
+      get().toast(`Reading settings from ${theme.meta.name} now apply to every theme.`, 'success');
     },
 
     resetPrefs(themeId) {
       const state = get();
       const prefsByTheme = { ...state.settings.prefsByTheme };
       delete prefsByTheme[themeId];
-      const settings = { ...state.settings, prefsByTheme };
-      set({ settings });
-      persistSettings(settings);
+      saveSettings({ ...state.settings, prefsByTheme });
     },
 
     setExtensionTheme(group, themeId) {
       const state = get();
-      const settings: Settings = {
-        ...state.settings,
-        extensionThemes: {
-          ...state.settings.extensionThemes,
-          [group]: validThemeId(themeId, state.themes),
-        },
-      };
-      set({ settings });
-      persistSettings(settings);
+      const extensionThemes = { ...state.settings.extensionThemes };
+      if (themeId) extensionThemes[group] = validThemeId(themeId, state.themes);
+      else delete extensionThemes[group];
+      saveSettings({ ...state.settings, extensionThemes });
+    },
+
+    applySuggestedPairings() {
+      const state = get();
+      const extensionThemes: Record<string, string> = {};
+      for (const [group, themeId] of Object.entries(SUGGESTED_THEME_PAIRINGS)) {
+        if (state.themes.some((theme) => theme.meta.id === themeId)) extensionThemes[group] = themeId;
+      }
+      saveSettings({ ...state.settings, extensionThemes });
+      get().toast('Suggested theme pairings applied.', 'success');
     },
 
     setDefaultTheme(themeId) {
       const state = get();
-      const settings = {
-        ...state.settings,
-        defaultThemeId: validThemeId(themeId, state.themes),
-      };
-      set({ settings });
-      persistSettings(settings);
+      const id = validThemeId(themeId, state.themes);
+      if (state.settings.appearanceMode === 'system') {
+        const appearance = findTheme(state.themes, id).meta.appearance;
+        saveSettings({
+          ...state.settings,
+          ...(appearance === 'dark' ? { darkThemeId: id } : { lightThemeId: id }),
+        });
+        return;
+      }
+      saveSettings({ ...state.settings, defaultThemeId: id });
+    },
+
+    setSystemDark(dark) {
+      if (get().systemDark !== dark) set({ systemDark: dark });
     },
 
     async importTheme(css) {
       const state = get();
       const canonical = sanitizeThemeCss(css);
-      const parsed = parseThemeCss(canonical, false);
-      const theme = parsed.theme;
+      const theme = parseThemeCss(canonical, false).theme;
 
-      if (theme.meta.builtin || state.themes.some((item) => item.meta.builtin && item.meta.id === theme.meta.id)) {
+      if (state.themes.some((item) => item.meta.builtin && item.meta.id === theme.meta.id)) {
         throw new Error('That theme id belongs to a built-in theme. Choose a different id.');
       }
 
       await platform.saveCustomTheme(theme.meta.id, canonical);
-      const customThemes = [
-        ...state.customThemes.filter((item) => item.meta.id !== theme.meta.id),
-        theme,
-      ];
-      const themes = [
-        ...state.themes.filter((item) => item.meta.id !== theme.meta.id),
-        theme,
-      ].sort((left, right) => {
-        if (left.meta.order !== right.meta.order) return left.meta.order - right.meta.order;
-        return left.meta.name.localeCompare(right.meta.name);
+      set({
+        customThemes: [...state.customThemes.filter((item) => item.meta.id !== theme.meta.id), theme],
+        themes: sortThemes([...state.themes.filter((item) => item.meta.id !== theme.meta.id), theme]),
       });
-
-      set({ customThemes, themes });
       get().toast(`Imported ${theme.meta.name}.`, 'success');
       void get().refreshStorage();
     },
@@ -629,97 +778,82 @@ export const useAppStore = create<AppStore>((set, get) => {
       const state = get();
       const theme = state.themes.find((item) => item.meta.id === themeId);
       if (!theme) return;
-      if (theme.meta.builtin) {
-        throw new Error('Built-in themes cannot be deleted.');
-      }
+      if (theme.meta.builtin) throw new Error('Built-in themes cannot be deleted.');
 
       await platform.deleteCustomTheme(themeId);
-      const themes = state.themes.filter((item) => item.meta.id !== themeId);
-      const customThemes = state.customThemes.filter((item) => item.meta.id !== themeId);
-
       const extensionThemes = { ...state.settings.extensionThemes };
       for (const group of Object.keys(extensionThemes)) {
-        if (extensionThemes[group] === themeId) {
-          extensionThemes[group] = EXTENSION_THEME_DEFAULTS[group] ?? 'warm-ink';
-        }
+        if (extensionThemes[group] === themeId) delete extensionThemes[group];
       }
-      const defaultThemeId =
-        state.settings.defaultThemeId === themeId ? 'warm-ink' : state.settings.defaultThemeId;
-      const settings = { ...state.settings, extensionThemes, defaultThemeId };
+      const fallback = (id: string) => (id === themeId ? 'warm-ink' : id);
+      const settings = {
+        ...state.settings,
+        extensionThemes,
+        defaultThemeId: fallback(state.settings.defaultThemeId),
+        lightThemeId: themeId === state.settings.lightThemeId ? 'paper-white' : state.settings.lightThemeId,
+        darkThemeId: fallback(state.settings.darkThemeId),
+      };
 
       set({
-        themes,
-        customThemes,
-        settings,
+        themes: state.themes.filter((item) => item.meta.id !== themeId),
+        customThemes: state.customThemes.filter((item) => item.meta.id !== themeId),
         panes: state.panes.map((pane) =>
-          pane.themeId === themeId ? { ...pane, themeId: defaultThemeId } : pane,
+          pane.themeId === themeId ? { ...pane, themeId: settings.defaultThemeId } : pane,
         ),
       });
-      persistSettings(settings);
+      saveSettings(settings);
       get().toast(`Deleted ${theme.meta.name}.`, 'success');
       void get().refreshStorage();
     },
 
     async clearHistory() {
       const count = await platform.historyClear();
-      const panes = get().panes.map((pane) => ({ ...pane, highlights: [] }));
-      set({ panes });
+      set({ panes: get().panes.map((pane) => ({ ...pane, highlights: [] })) });
       get().toast(`Cleared ${count} reading history record(s).`, 'success');
       void get().refreshStorage();
     },
 
     async exportSnapshot(format) {
-      const state = get();
-      const history = await platform.historyExportAll();
-      const snapshot: Snapshot = {
-        format: 'docviewer-snapshot',
-        version: 1,
-        exportedAt: new Date().toISOString(),
-        appVersion: await platform.getAppVersion(),
-        settings: state.settings,
-        history,
-        recent: state.recent,
-        themes: state.customThemes.map((theme) => ({
-          id: theme.meta.id,
-          name: theme.meta.name,
-          css: theme.rawCss,
-        })),
-      };
+      try {
+        const state = get();
+        const history = await platform.historyExportAll();
+        const snapshot: Snapshot = {
+          format: 'docviewer-snapshot',
+          version: 1,
+          exportedAt: new Date().toISOString(),
+          appVersion: APP_VERSION,
+          settings: state.settings,
+          history,
+          recent: state.recent,
+          themes: state.customThemes.map((theme) => ({ id: theme.meta.id, name: theme.meta.name, css: theme.rawCss })),
+        };
 
-      const date = new Date().toISOString().slice(0, 10);
-      if (format === 'json') {
-        const path = await platform.saveTextFile(
-          `snapshot-export-${date}.docv.json`,
-          JSON.stringify(snapshot, null, 2),
-          [{ name: 'Doc Viewer snapshot', extensions: ['json'] }],
-        );
-        if (path) get().toast('Snapshot exported.', 'success');
-      } else {
-        const path = await platform.saveSnapshotZip(
-          `snapshot-export-${date}.zip`,
-          JSON.stringify(snapshot, null, 2),
-          snapshot.themes.map((theme) => ({
-            file_name: `${theme.id}.css`,
-            css: theme.css,
-          })),
-        );
-        if (path) get().toast('Snapshot bundle exported.', 'success');
+        const date = new Date().toISOString().slice(0, 10);
+        const json = JSON.stringify(snapshot, null, 2);
+        const path =
+          format === 'json'
+            ? await platform.exportText('snapshot', `snapshot-export-${date}.docv.json`, json)
+            : await platform.exportSnapshotBundle(
+                `snapshot-export-${date}.zip`,
+                json,
+                snapshot.themes.map((theme) => ({ file_name: `${theme.id}.css`, css: theme.css })),
+              );
+        if (path) get().toast(format === 'json' ? 'Snapshot exported.' : 'Snapshot bundle exported.', 'success');
+      } catch (error) {
+        get().toast((error as Error).message || String(error), 'error');
       }
     },
 
     async importSnapshot() {
-      const imported = await platform.pickTextImportFile();
+      const imported = await platform.importText('snapshot');
       if (!imported) return;
 
       let snapshot: Snapshot;
       try {
         snapshot = JSON.parse(imported.contents) as Snapshot;
       } catch (error) {
-        throw new Error(`That snapshot is not valid JSON: ${(error as Error).message}`, {
-          cause: error,
-        });
+        throw new Error(`That snapshot is not valid JSON: ${(error as Error).message}`, { cause: error });
       }
-
       if (snapshot.format !== 'docviewer-snapshot' || snapshot.version !== 1) {
         throw new Error('That file is not a Doc Viewer snapshot (version 1).');
       }
@@ -730,9 +864,7 @@ export const useAppStore = create<AppStore>((set, get) => {
         try {
           const canonical = sanitizeThemeCss(theme.css);
           const parsed = parseThemeCss(canonical, false);
-          if (state.themes.some((item) => item.meta.builtin && item.meta.id === parsed.theme.meta.id)) {
-            continue;
-          }
+          if (state.themes.some((item) => item.meta.builtin && item.meta.id === parsed.theme.meta.id)) continue;
           await platform.saveCustomTheme(parsed.theme.meta.id, canonical);
           importedThemes += 1;
         } catch {
@@ -741,11 +873,9 @@ export const useAppStore = create<AppStore>((set, get) => {
       }
 
       const importedHistory = await platform.historyImport(snapshot.history ?? []);
-      const customFiles = await platform.customThemesList();
       const customThemes: ThemeDef[] = [];
-      const themes = [...state.themes.filter((theme) => theme.meta.builtin)];
-
-      for (const file of customFiles) {
+      const themes = state.themes.filter((theme) => theme.meta.builtin);
+      for (const file of await platform.customThemesList()) {
         try {
           const parsed = parseThemeCss(file.css, false);
           if (themes.some((theme) => theme.meta.id === parsed.theme.meta.id)) continue;
@@ -755,42 +885,32 @@ export const useAppStore = create<AppStore>((set, get) => {
           // Ignore broken custom theme files.
         }
       }
-
-      themes.sort((left, right) => {
-        if (left.meta.order !== right.meta.order) return left.meta.order - right.meta.order;
-        return left.meta.name.localeCompare(right.meta.name);
-      });
+      sortThemes(themes);
 
       const settings = normalizeSettings(snapshot.settings, themes);
       const recent = normalizeRecent(snapshot.recent).slice(0, settings.recentLimit);
-
       set({ settings, recent, themes, customThemes });
       persistSettings(settings);
       persistRecent(recent);
       void get().refreshStorage();
-
-      get().toast(
-        `Snapshot imported: ${importedHistory} history record(s), ${importedThemes} theme(s).`,
-        'success',
-      );
+      get().toast(`Snapshot imported: ${importedHistory} history record(s), ${importedThemes} theme(s).`, 'success');
     },
 
     async refreshStorage() {
       try {
-        const storage = await platform.storageInfo();
-        set({ storage });
+        set({ storage: await platform.storageInfo() });
       } catch {
         set({ storage: null });
       }
     },
 
-    toast(message, tone = 'info') {
+    toast(message, tone = 'info', action) {
       const id = uid();
-      set((state) => ({ toasts: [...state.toasts, { id, message, tone }] }));
+      set((state) => ({ toasts: [...state.toasts, { id, message, tone, ...(action ? { action } : {}) }] }));
       const timer = setTimeout(() => {
         toastTimers.delete(id);
         set((state) => ({ toasts: state.toasts.filter((toast) => toast.id !== id) }));
-      }, tone === 'error' ? 8000 : 4500);
+      }, action ? 10000 : tone === 'error' ? 8000 : 4500);
       toastTimers.set(id, timer);
     },
 
@@ -811,15 +931,30 @@ export const useAppStore = create<AppStore>((set, get) => {
   };
 });
 
-export function selectActivePane(state: AppStore): Pane | null {
+export type AppState = ReturnType<typeof useAppStore.getState>;
+
+export function selectActivePane(state: AppState): Pane | null {
   return state.panes.find((pane) => pane.id === state.activeId) ?? null;
 }
 
-export function selectThemeForPane(state: AppStore, pane: Pane): ThemeDef {
+export function selectThemeForPane(state: AppState, pane: Pane): ThemeDef {
   return findTheme(state.themes, pane.themeId);
 }
 
-export function selectPrefsForPane(state: AppStore, pane: Pane): ReadingPrefs {
-  const theme = selectThemeForPane(state, pane);
-  return effectivePrefs(theme, state.settings.prefsByTheme[theme.meta.id]);
+/** The default theme, following Windows light/dark when the user asked for it. */
+export function selectDefaultTheme(state: AppState): ThemeDef {
+  const { settings } = state;
+  if (settings.appearanceMode === 'system') {
+    return findTheme(state.themes, state.systemDark ? settings.darkThemeId : settings.lightThemeId);
+  }
+  return findTheme(state.themes, settings.defaultThemeId);
+}
+
+/** Theme for the window chrome: the default theme unless the user chose otherwise (D5). */
+export function selectShellTheme(state: AppState): ThemeDef {
+  if (state.settings.shellTheme === 'active-document') {
+    const pane = selectActivePane(state);
+    if (pane) return selectThemeForPane(state, pane);
+  }
+  return selectDefaultTheme(state);
 }

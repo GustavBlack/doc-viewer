@@ -128,6 +128,57 @@ function textKey(text) {
   return createHash('sha256').update(text).digest('hex');
 }
 
+const FONT_PACKAGES = new Set([
+  '@fontsource-variable/inter',
+  '@fontsource-variable/literata',
+  '@fontsource-variable/source-serif-4',
+  '@fontsource-variable/jetbrains-mono',
+  '@fontsource-variable/newsreader',
+  '@fontsource-variable/ibm-plex-sans',
+  '@fontsource-variable/atkinson-hyperlegible-next',
+  '@fontsource/saira-condensed',
+]);
+
+/**
+ * Direct dependencies for the in-app licenses dialog, generated from the same
+ * inventory as THIRD_PARTY_NOTICES.md so the two never disagree.
+ */
+function writeLicenseSummary(npm, rust) {
+  const pkg = readJson(path.join(ROOT, 'package.json'));
+  const directNpm = new Set(Object.keys(pkg.dependencies ?? {}));
+  const cargoToml = readFileSync(path.join(ROOT, 'src-tauri', 'Cargo.toml'), 'utf8');
+  const depsSection = cargoToml.split('[dependencies]')[1]?.split(/\n\[/)[0] ?? '';
+  const directRust = new Set(
+    [...depsSection.matchAll(/^([A-Za-z0-9_-]+)\s*=/gm)].map((match) => match[1].replace(/_/g, '-')),
+  );
+
+  const pick = (entries, direct, ecosystem) =>
+    entries
+      .filter((entry) => direct.has(entry.name) || direct.has(entry.name.replace(/_/g, '-')))
+      .map((entry) => ({
+        name: entry.name,
+        version: entry.version,
+        license: entry.license ?? 'UNKNOWN',
+        ecosystem: FONT_PACKAGES.has(entry.name) ? 'font' : ecosystem,
+      }));
+
+  const summary = [...pick(npm, directNpm, 'npm'), ...pick(rust, directRust, 'cargo')].sort(
+    (left, right) => left.ecosystem.localeCompare(right.ecosystem) || left.name.localeCompare(right.name),
+  );
+  const seen = new Set();
+  const unique = summary.filter((entry) => {
+    const id = `${entry.ecosystem}:${entry.name}`;
+    if (seen.has(id)) return false;
+    seen.add(id);
+    return true;
+  });
+  writeFileSync(
+    path.join(ROOT, 'src', 'shared', 'licenses.json'),
+    `${JSON.stringify({ generated: pkg.version, packages: unique }, null, 2)}
+`,
+  );
+}
+
 function writeNotices() {
   const npm = npmInventory();
   const rust = rustInventory();
@@ -155,13 +206,13 @@ function writeNotices() {
   lines.push('## Project license');
   lines.push('');
   lines.push(
-    'Doc Viewer is licensed under the MIT License. Copyright (c) 2026 Day For Nite. See `LICENSE`.',
+    'Doc Viewer is licensed under the MIT License. Copyright (c) 2026 Gustav Rlo. See `LICENSE`.',
   );
   lines.push('');
   lines.push('## Design attribution');
   lines.push('');
   lines.push(
-    'The Warm Ink visual language and the supplied style reference are Day For Nite design work. The Doc Viewer application icon is original work created for this project.',
+    'The Warm Ink visual language and the supplied style reference are Gustav Rlo design work. The Doc Viewer application icon is original work created for this project.',
   );
   lines.push('');
   lines.push(
@@ -195,7 +246,7 @@ function writeNotices() {
   lines.push('## Fonts');
   lines.push('');
   lines.push(
-    'Inter, Literata, Source Serif 4, and JetBrains Mono are distributed under the SIL Open Font License 1.1. Their license text is included in the npm package license texts below.',
+    'Inter, Literata, Source Serif 4, JetBrains Mono, Newsreader, IBM Plex Sans, Atkinson Hyperlegible Next, and Saira Condensed are distributed under the SIL Open Font License 1.1. Their license text is included in the npm package license texts below. KaTeX fonts are MIT licensed.',
   );
   lines.push('');
   lines.push('## Bundled license texts');
@@ -232,6 +283,8 @@ function writeNotices() {
   lines.push('');
 
   writeFileSync(path.join(ROOT, 'THIRD_PARTY_NOTICES.md'), lines.join('\n'), 'utf8');
+
+  writeLicenseSummary(npm, rust);
   console.log(
     `Wrote THIRD_PARTY_NOTICES.md (${npm.length} npm packages, ${rust.length} Rust crates, ${sortedTexts.length} unique license texts).`,
   );

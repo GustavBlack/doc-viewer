@@ -1,4 +1,4 @@
-import { Files } from '@phosphor-icons/react';
+import { Files } from './ui/icons';
 
 export default function DropOverlay() {
   return (
@@ -6,7 +6,7 @@ export default function DropOverlay() {
       <div className="drop-card">
         <Files size={34} />
         <strong>Drop to open</strong>
-        <span>Markdown, Word, Excel, CSV, PDF, XML, HTML, text, and code</span>
+        <span>Documents, spreadsheets, PDFs, e-books, images, text, and code</span>
       </div>
     </div>
   );

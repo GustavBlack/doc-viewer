@@ -1,0 +1,245 @@
+{
+  "generated": "0.2.0",
+  "packages": [
+    {
+      "name": "calamine",
+      "version": "0.30.1",
+      "license": "MIT",
+      "ecosystem": "cargo"
+    },
+    {
+      "name": "chardetng",
+      "version": "0.1.17",
+      "license": "Apache-2.0 OR MIT",
+      "ecosystem": "cargo"
+    },
+    {
+      "name": "chrono",
+      "version": "0.4.45",
+      "license": "MIT OR Apache-2.0",
+      "ecosystem": "cargo"
+    },
+    {
+      "name": "csv",
+      "version": "1.4.0",
+      "license": "Unlicense/MIT",
+      "ecosystem": "cargo"
+    },
+    {
+      "name": "dunce",
+      "version": "1.0.5",
+      "license": "CC0-1.0 OR MIT-0 OR Apache-2.0",
+      "ecosystem": "cargo"
+    },
+    {
+      "name": "encoding_rs",
+      "version": "0.8.44",
+      "license": "(Apache-2.0 OR MIT) AND BSD-3-Clause",
+      "ecosystem": "cargo"
+    },
+    {
+      "name": "hex",
+      "version": "0.4.3",
+      "license": "MIT OR Apache-2.0",
+      "ecosystem": "cargo"
+    },
+    {
+      "name": "quick-xml",
+      "version": "0.37.5",
+      "license": "MIT",
+      "ecosystem": "cargo"
+    },
+    {
+      "name": "serde",
+      "version": "1.0.229",
+      "license": "MIT OR Apache-2.0",
+      "ecosystem": "cargo"
+    },
+    {
+      "name": "serde_json",
+      "version": "1.0.154",
+      "license": "MIT OR Apache-2.0",
+      "ecosystem": "cargo"
+    },
+    {
+      "name": "sha2",
+      "version": "0.10.9",
+      "license": "MIT OR Apache-2.0",
+      "ecosystem": "cargo"
+    },
+    {
+      "name": "tauri",
+      "version": "2.12.5",
+      "license": "Apache-2.0 OR MIT",
+      "ecosystem": "cargo"
+    },
+    {
+      "name": "tauri-plugin-dialog",
+      "version": "2.8.4",
+      "license": "Apache-2.0 OR MIT",
+      "ecosystem": "cargo"
+    },
+    {
+      "name": "tauri-plugin-opener",
+      "version": "2.7.2",
+      "license": "Apache-2.0 OR MIT",
+      "ecosystem": "cargo"
+    },
+    {
+      "name": "tauri-plugin-single-instance",
+      "version": "2.5.5",
+      "license": "Apache-2.0 OR MIT",
+      "ecosystem": "cargo"
+    },
+    {
+      "name": "tauri-plugin-window-state",
+      "version": "2.5.0",
+      "license": "Apache-2.0 OR MIT",
+      "ecosystem": "cargo"
+    },
+    {
+      "name": "thiserror",
+      "version": "1.0.69",
+      "license": "MIT OR Apache-2.0",
+      "ecosystem": "cargo"
+    },
+    {
+      "name": "zip",
+      "version": "4.6.1",
+      "license": "MIT",
+      "ecosystem": "cargo"
+    },
+    {
+      "name": "@fontsource-variable/atkinson-hyperlegible-next",
+      "version": "5.3.0",
+      "license": "OFL-1.1",
+      "ecosystem": "font"
+    },
+    {
+      "name": "@fontsource-variable/ibm-plex-sans",
+      "version": "5.3.0",
+      "license": "OFL-1.1",
+      "ecosystem": "font"
+    },
+    {
+      "name": "@fontsource-variable/inter",
+      "version": "5.3.0",
+      "license": "OFL-1.1",
+      "ecosystem": "font"
+    },
+    {
+      "name": "@fontsource-variable/jetbrains-mono",
+      "version": "5.3.0",
+      "license": "OFL-1.1",
+      "ecosystem": "font"
+    },
+    {
+      "name": "@fontsource-variable/literata",
+      "version": "5.3.0",
+      "license": "OFL-1.1",
+      "ecosystem": "font"
+    },
+    {
+      "name": "@fontsource-variable/newsreader",
+      "version": "5.3.0",
+      "license": "OFL-1.1",
+      "ecosystem": "font"
+    },
+    {
+      "name": "@fontsource-variable/source-serif-4",
+      "version": "5.3.1",
+      "license": "OFL-1.1",
+      "ecosystem": "font"
+    },
+    {
+      "name": "@fontsource/saira-condensed",
+      "version": "5.3.0",
+      "license": "OFL-1.1",
+      "ecosystem": "font"
+    },
+    {
+      "name": "@phosphor-icons/react",
+      "version": "2.1.10",
+      "license": "MIT",
+      "ecosystem": "npm"
+    },
+    {
+      "name": "@tauri-apps/api",
+      "version": "2.12.4",
+      "license": "Apache-2.0 OR MIT",
+      "ecosystem": "npm"
+    },
+    {
+      "name": "@tauri-apps/plugin-opener",
+      "version": "2.7.2",
+      "license": "MIT OR Apache-2.0",
+      "ecosystem": "npm"
+    },
+    {
+      "name": "docx-preview",
+      "version": "0.4.1",
+      "license": "Apache-2.0",
+      "ecosystem": "npm"
+    },
+    {
+      "name": "dompurify",
+      "version": "3.4.17",
+      "license": "(MPL-2.0 OR Apache-2.0)",
+      "ecosystem": "npm"
+    },
+    {
+      "name": "highlight.js",
+      "version": "11.12.0",
+      "license": "BSD-3-Clause",
+      "ecosystem": "npm"
+    },
+    {
+      "name": "katex",
+      "version": "0.19.1",
+      "license": "MIT",
+      "ecosystem": "npm"
+    },
+    {
+      "name": "mammoth",
+      "version": "1.13.0",
+      "license": "BSD-2-Clause",
+      "ecosystem": "npm"
+    },
+    {
+      "name": "marked",
+      "version": "18.1.3",
+      "license": "MIT",
+      "ecosystem": "npm"
+    },
+    {
+      "name": "marked-footnote",
+      "version": "1.4.0",
+      "license": "MIT",
+      "ecosystem": "npm"
+    },
+    {
+      "name": "pdfjs-dist",
+      "version": "6.5.438",
+      "license": "Apache-2.0",
+      "ecosystem": "npm"
+    },
+    {
+      "name": "react",
+      "version": "19.3.1",
+      "license": "MIT",
+      "ecosystem": "npm"
+    },
+    {
+      "name": "react-dom",
+      "version": "19.3.1",
+      "license": "MIT",
+      "ecosystem": "npm"
+    },
+    {
+      "name": "zustand",
+      "version": "5.0.16",
+      "license": "MIT",
+      "ecosystem": "npm"
+    }
+  ]
+}

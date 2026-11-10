@@ -192,10 +192,10 @@ describe('defaultsFromVars', () => {
 describe('built-in themes', () => {
   const { themes, warnings } = loadBuiltinThemes();
 
-  it('loads all fourteen built-in themes without warnings', () => {
-    expect(themes).toHaveLength(14);
+  it('loads all sixteen built-in themes without warnings', () => {
+    expect(themes).toHaveLength(16);
     expect(warnings).toEqual([]);
-    expect(new Set(themes.map((theme) => theme.meta.id)).size).toBe(14);
+    expect(new Set(themes.map((theme) => theme.meta.id)).size).toBe(16);
   });
 
   it('defines the complete variable contract for every theme', () => {
@@ -206,9 +206,39 @@ describe('built-in themes', () => {
     }
   });
 
-  it('has ten dark themes and four light themes', () => {
-    expect(themes.filter((theme) => theme.meta.appearance === 'dark')).toHaveLength(10);
-    expect(themes.filter((theme) => theme.meta.appearance === 'light')).toHaveLength(4);
+  it('has eleven dark themes and five light themes', () => {
+    expect(themes.filter((theme) => theme.meta.appearance === 'dark')).toHaveLength(11);
+    expect(themes.filter((theme) => theme.meta.appearance === 'light')).toHaveLength(5);
+  });
+
+  it('marks the moca branch themes', () => {
+    const moca = themes.filter((theme) => theme.meta.branch === 'moca');
+    expect(moca.map((theme) => theme.meta.id)).toEqual(['tech-moca', 'tech-moca-light']);
+  });
+
+  it('round-trips branch metadata through canonical CSS', () => {
+    const withBranch = `/* @docviewer-theme
+{
+  "id": "branch-theme",
+  "name": "Branch Theme",
+  "appearance": "dark",
+  "description": "A branch test theme.",
+  "author": "Tests",
+  "version": "1.0.0",
+  "order": 98,
+  "branch": "moca"
+}
+*/
+:root {
+  --dv-bg: #101010;
+  --dv-text: #F0F0F0;
+}
+`;
+    const first = parseThemeCss(withBranch, false).theme;
+    const second = parseThemeCss(canonicalThemeCss(first.meta, first.vars), false).theme;
+    expect(first.meta.branch).toBe('moca');
+    expect(second.meta.branch).toBe('moca');
+    expect(second.meta).toEqual(first.meta);
   });
 
   it('meets the contrast contract for every theme', () => {
@@ -230,6 +260,34 @@ describe('built-in themes', () => {
         ).toBeGreaterThanOrEqual(minimum);
       }
     }
+  });
+
+  it('keeps functional and secondary text readable on every surface (D4)', () => {
+    const surfaces = ['--dv-bg', '--dv-bg-alt', '--dv-surface', '--dv-surface-alt', '--dv-inset'];
+    for (const theme of themes) {
+      for (const surface of surfaces) {
+        const backdrop = theme.vars[surface];
+        const secondary = contrast(theme.vars['--dv-text-secondary'], backdrop);
+        expect(secondary, `${theme.meta.id} secondary on ${surface} is ${secondary.toFixed(2)}`).toBeGreaterThanOrEqual(4.5);
+      }
+      // Tertiary is decorative now (kickers, dividers, markers); it only sits on these.
+      for (const surface of ['--dv-bg', '--dv-bg-alt', '--dv-surface']) {
+        const tertiary = contrast(theme.vars['--dv-text-tertiary'], theme.vars[surface]);
+        expect(tertiary, `${theme.meta.id} tertiary on ${surface} is ${tertiary.toFixed(2)}`).toBeGreaterThanOrEqual(3);
+      }
+    }
+  });
+
+  it('accepts optional tokens without warnings (D11)', () => {
+    const css = `/* @docviewer-theme
+{ "id": "optional-test", "name": "Optional", "appearance": "dark" }
+*/
+:root { --dv-bg: #101010; --dv-text: #F0F0F0; --dv-danger: #ff5555; --dv-syn-keyword: #88aaff; }
+`;
+    const { theme, warnings } = parseThemeCss(css, false);
+    expect(theme.vars['--dv-danger']).toBe('#ff5555');
+    expect(theme.vars['--dv-syn-keyword']).toBe('#88aaff');
+    expect(warnings.some((warning) => warning.includes('danger') || warning.includes('syn-'))).toBe(false);
   });
 
   it('keeps the fallback theme in sync with the token list', () => {

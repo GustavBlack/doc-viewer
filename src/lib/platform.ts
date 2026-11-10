@@ -1,29 +1,23 @@
 import { invoke, isTauri } from '@tauri-apps/api/core';
-import { getVersion } from '@tauri-apps/api/app';
 import { listen } from '@tauri-apps/api/event';
 import {
   currentMonitor,
   getCurrentWindow,
   LogicalPosition,
   LogicalSize,
+  ProgressBarStatus,
 } from '@tauri-apps/api/window';
-import { open as openDialog, save as saveDialog } from '@tauri-apps/plugin-dialog';
-import { openPath, openUrl, revealItemInDir } from '@tauri-apps/plugin-opener';
+import { openUrl, revealItemInDir } from '@tauri-apps/plugin-opener';
 
-import {
-  APP_VERSION,
-  SUPPORTED_EXTENSIONS,
-} from './defaults';
-import {
-  extensionOf,
-  kindForName,
-  webFileKey,
-} from './files';
-import { chooseColumns, targetWindowSize } from './layout';
+import { extensionOf, kindForName, webFileKey } from './files';
+import { SUPPORTED_EXTENSIONS } from './formats';
+import { targetWindowSize } from './layout';
 import type {
   DocFile,
   DocxPageInfo,
+  EpubBook,
   HistoryRecord,
+  PptxSlide,
   SpreadsheetDoc,
   StorageInfo,
   XmlDoc,
@@ -37,6 +31,8 @@ export interface FileMetaLike {
   modified: number;
   key: string;
   kind: DocFile['kind'];
+  sniffed?: boolean;
+  fingerprint?: string;
 }
 
 export interface ImportedTextFile {
@@ -50,6 +46,17 @@ export interface ThemeFileLike {
   css: string;
 }
 
+export interface OpenFailure {
+  path: string;
+  name: string;
+  reason: string;
+}
+
+export interface StatResult {
+  files: DocFile[];
+  failures: OpenFailure[];
+}
+
 function detectTauri(): boolean {
   try {
     if (isTauri()) return true;
@@ -61,16 +68,16 @@ function detectTauri(): boolean {
 
 export const IS_TAURI = detectTauri();
 
-const DOCUMENT_FILTERS = [
-  { name: 'Documents', extensions: SUPPORTED_EXTENSIONS },
-  { name: 'All files', extensions: ['*'] },
-];
+function errorText(error: unknown): string {
+  if (error instanceof Error) return error.message;
+  return String(error);
+}
 
-const TEXT_FILTERS = [
-  { name: 'Doc Viewer data', extensions: ['json', 'css', 'txt', 'md'] },
-];
+function baseName(path: string): string {
+  return path.split(/[\\/]/).pop() ?? path;
+}
 
-function toDocFile(meta: FileMetaLike, webFile?: File): DocFile {
+function toDocFile(meta: FileMetaLike): DocFile {
   return {
     path: meta.path,
     name: meta.name,
@@ -79,19 +86,18 @@ function toDocFile(meta: FileMetaLike, webFile?: File): DocFile {
     modified: meta.modified,
     key: meta.key,
     kind: meta.kind,
-    ...(webFile ? { webFile } : {}),
+    ...(meta.sniffed ? { sniffed: true } : {}),
+    ...(meta.fingerprint ? { fingerprint: meta.fingerprint } : {}),
   };
 }
 
-function fileToDocFile(file: File): DocFile | null {
-  const ext = extensionOf(file.name);
+export function docFileFromFile(file: File): DocFile | null {
   const kind = kindForName(file.name);
   if (!kind) return null;
-
   return {
     path: `web://${file.name}`,
     name: file.name,
-    ext,
+    ext: extensionOf(file.name),
     size: file.size,
     modified: file.lastModified,
     key: webFileKey(file.name, file.size, file.lastModified),
@@ -100,127 +106,164 @@ function fileToDocFile(file: File): DocFile | null {
   };
 }
 
-export function docFileFromFile(file: File): DocFile | null {
-  return fileToDocFile(file);
+/* ---------------------------------------------------------------------------
+   Opening documents
+   ------------------------------------------------------------------------- */
+
+export async function statFile(path: string): Promise<DocFile> {
+  return toDocFile(await invoke<FileMetaLike>('stat_file', { path }));
 }
 
-export async function pickDocuments(): Promise<DocFile[]> {
-  if (IS_TAURI) {
-    const selection = await openDialog({
-      multiple: true,
-      directory: false,
-      filters: DOCUMENT_FILTERS,
-    });
+export async function statPaths(paths: string[]): Promise<StatResult> {
+  if (!IS_TAURI) return { files: [], failures: [] };
+  const settled = await Promise.allSettled(paths.map((path) => statFile(path)));
+  const files: DocFile[] = [];
+  const failures: OpenFailure[] = [];
+  settled.forEach((result, index) => {
+    if (result.status === 'fulfilled') files.push(result.value);
+    else failures.push({ path: paths[index], name: baseName(paths[index]), reason: errorText(result.reason) });
+  });
+  return { files, failures };
+}
 
-    if (!selection) return [];
-    const paths = Array.isArray(selection) ? selection : [selection];
-    const files: DocFile[] = [];
-
-    for (const path of paths) {
-      try {
-        const meta = await invoke<FileMetaLike>('stat_file', { path });
-        files.push(toDocFile(meta));
-      } catch {
-        // A bad selection should not abort the rest.
-      }
-    }
-    return files;
-  }
-
-  const input =
-    document.querySelector<HTMLInputElement>('#dv-file-input') ??
-    (() => {
-      const element = document.createElement('input');
-      element.id = 'dv-file-input';
-      element.type = 'file';
-      element.multiple = true;
-      element.style.display = 'none';
-      document.body.appendChild(element);
-      return element;
-    })();
-
-  input.accept = SUPPORTED_EXTENSIONS.map((extension) => `.${extension}`).join(',');
+function browserPick(accept: string, multiple: boolean): Promise<File[]> {
+  const input = document.createElement('input');
+  input.type = 'file';
+  input.multiple = multiple;
+  input.accept = accept;
+  input.style.display = 'none';
+  input.dataset.testid = 'file-input';
+  document.body.appendChild(input);
 
   return new Promise((resolve) => {
-    const onChange = () => {
-      const files = Array.from(input.files ?? [])
-        .map(fileToDocFile)
-        .filter((file): file is DocFile => Boolean(file));
-      input.value = '';
-      input.removeEventListener('change', onChange);
+    const finish = () => {
+      const files = Array.from(input.files ?? []);
+      input.remove();
       resolve(files);
     };
-    input.addEventListener('change', onChange);
+    input.addEventListener('change', finish, { once: true });
+    input.addEventListener('cancel', () => {
+      input.remove();
+      resolve([]);
+    }, { once: true });
     input.click();
   });
 }
 
-export async function statPaths(paths: string[]): Promise<DocFile[]> {
-  if (!IS_TAURI) return [];
-  const files: DocFile[] = [];
-  for (const path of paths) {
-    try {
-      const meta = await invoke<FileMetaLike>('stat_file', { path });
-      files.push(toDocFile(meta));
-    } catch {
-      // Ignore files that vanished or are unsupported.
-    }
+export async function pickDocuments(): Promise<StatResult> {
+  if (IS_TAURI) {
+    const paths = await invoke<string[]>('pick_documents');
+    return statPaths(paths);
   }
-  return files;
+
+  const picked = await browserPick(SUPPORTED_EXTENSIONS.map((extension) => `.${extension}`).join(','), true);
+  const files: DocFile[] = [];
+  const failures: OpenFailure[] = [];
+  for (const file of picked) {
+    const doc = docFileFromFile(file);
+    if (doc) files.push(doc);
+    else failures.push({ path: file.name, name: file.name, reason: 'This file type is not supported.' });
+  }
+  return { files, failures };
 }
 
 export async function readDocumentBytes(file: DocFile): Promise<Uint8Array> {
-  if (IS_TAURI) {
-    const buffer = await invoke<ArrayBuffer>('read_file_bytes', { path: file.path });
-    return new Uint8Array(buffer);
-  }
-
-  if (!file.webFile) {
-    throw new Error('This file is no longer available in the browser session.');
-  }
-  return new Uint8Array(await file.webFile.arrayBuffer());
+  if (file.webFile) return new Uint8Array(await file.webFile.arrayBuffer());
+  if (!IS_TAURI) throw new Error('This file is no longer available in the browser session.');
+  const buffer = await invoke<ArrayBuffer>('read_file_bytes', { path: file.path });
+  return new Uint8Array(buffer);
 }
 
-export function decodeText(bytes: Uint8Array): string {
-  const withoutBom =
-    bytes.length >= 3 && bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf
-      ? bytes.subarray(3)
-      : bytes;
+export async function readDocumentRange(file: DocFile, offset: number, length: number): Promise<Uint8Array> {
+  if (file.webFile) {
+    return new Uint8Array(await file.webFile.slice(offset, offset + length).arrayBuffer());
+  }
+  const buffer = await invoke<ArrayBuffer>('read_file_range', { path: file.path, offset, length });
+  return new Uint8Array(buffer);
+}
 
+/** BOM detection for the browser build and for bytes already in memory. */
+function sniffEncoding(bytes: Uint8Array): string | null {
+  if (bytes.length >= 3 && bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf) return 'utf-8';
+  if (bytes.length >= 2 && bytes[0] === 0xff && bytes[1] === 0xfe) return 'utf-16le';
+  if (bytes.length >= 2 && bytes[0] === 0xfe && bytes[1] === 0xff) return 'utf-16be';
+  return null;
+}
+
+function decodeText(bytes: Uint8Array, label?: string | null): { text: string; encoding: string } {
+  const encoding = label ?? sniffEncoding(bytes);
+  if (encoding) {
+    try {
+      return { text: new TextDecoder(encoding).decode(bytes), encoding };
+    } catch {
+      // Unknown label; fall through to detection.
+    }
+  }
   try {
-    return new TextDecoder('utf-8', { fatal: true }).decode(withoutBom);
+    return { text: new TextDecoder('utf-8', { fatal: true }).decode(bytes), encoding: 'utf-8' };
   } catch {
-    return new TextDecoder('windows-1252').decode(withoutBom);
+    return { text: new TextDecoder('windows-1252').decode(bytes), encoding: 'windows-1252' };
   }
 }
 
-export async function readDocumentText(file: DocFile): Promise<string> {
-  return decodeText(await readDocumentBytes(file));
+async function detectTextEncoding(file: DocFile): Promise<string | null> {
+  if (!IS_TAURI || file.webFile) return null;
+  try {
+    return await invoke<string>('detect_text_encoding', { path: file.path });
+  } catch {
+    return null;
+  }
 }
 
-export async function saveTextFile(
-  defaultName: string,
-  contents: string,
-  filters = TEXT_FILTERS,
-): Promise<string | null> {
-  if (IS_TAURI) {
-    const path = await saveDialog({ defaultPath: defaultName, filters });
-    if (!path) return null;
-    await invoke('write_text_file', { path, contents });
-    return path;
-  }
+export async function readDocumentText(
+  file: DocFile,
+  override: string | null = null,
+): Promise<{ text: string; encoding: string }> {
+  const [bytes, detected] = await Promise.all([
+    readDocumentBytes(file),
+    override ? Promise.resolve(override) : detectTextEncoding(file),
+  ]);
+  return decodeText(bytes, override ?? detected);
+}
 
-  const blob = new Blob([contents], { type: 'application/json;charset=utf-8' });
+export async function readDocumentAsset(file: DocFile, relative: string): Promise<Uint8Array> {
+  if (!IS_TAURI || file.webFile) throw new Error('Local images load in the desktop app.');
+  const buffer = await invoke<ArrayBuffer>('read_document_asset', { document: file.path, relative });
+  return new Uint8Array(buffer);
+}
+
+/* ---------------------------------------------------------------------------
+   Import and export (the dialogs live in Rust, O5)
+   ------------------------------------------------------------------------- */
+
+export type ExportKind = 'snapshot' | 'theme' | 'highlights';
+export type ImportKind = 'snapshot' | 'theme';
+
+function browserDownload(name: string, contents: string, type: string): void {
+  const blob = new Blob([contents], { type });
   const url = URL.createObjectURL(blob);
   const anchor = document.createElement('a');
   anchor.href = url;
-  anchor.download = defaultName;
+  anchor.download = name;
   anchor.click();
-  URL.revokeObjectURL(url);
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+export async function exportText(kind: ExportKind, defaultName: string, contents: string): Promise<string | null> {
+  if (IS_TAURI) return invoke<string | null>('export_text', { kind, defaultName, contents });
+  const type = kind === 'theme' ? 'text/css' : kind === 'highlights' ? 'text/markdown' : 'application/json';
+  browserDownload(defaultName, contents, `${type};charset=utf-8`);
   return defaultName;
 }
 
-export async function saveSnapshotZip(
+export async function importText(kind: ImportKind): Promise<ImportedTextFile | null> {
+  if (IS_TAURI) return invoke<ImportedTextFile | null>('import_text', { kind });
+  const [file] = await browserPick(kind === 'theme' ? '.css' : '.json', false);
+  if (!file) return null;
+  return { path: `web://${file.name}`, name: file.name, contents: await file.text() };
+}
+
+export async function exportSnapshotBundle(
   defaultName: string,
   snapshotJson: string,
   themes: ThemeFileLike[],
@@ -228,33 +271,34 @@ export async function saveSnapshotZip(
   if (!IS_TAURI) {
     throw new Error('ZIP snapshot bundles are available in the desktop app. Use JSON export here.');
   }
-
-  const path = await saveDialog({
-    defaultPath: defaultName,
-    filters: [{ name: 'Snapshot bundle', extensions: ['zip'] }],
-  });
-  if (!path) return null;
-
-  await invoke('export_snapshot_zip', {
-    path,
-    snapshotJson,
-    themes,
-  });
-  return path;
+  return invoke<string | null>('export_snapshot_bundle', { defaultName, snapshotJson, themes });
 }
 
-export async function storeGet<T>(key: string): Promise<T | null> {
-  if (IS_TAURI) {
-    return invoke<T | null>('store_get', { key });
-  }
+/* ---------------------------------------------------------------------------
+   App data
+   ------------------------------------------------------------------------- */
 
-  const raw = localStorage.getItem(`dv:store:${key}`);
-  if (!raw) return null;
+function localGet<T>(key: string): T | null {
   try {
-    return JSON.parse(raw) as T;
+    const raw = localStorage.getItem(key);
+    return raw ? (JSON.parse(raw) as T) : null;
   } catch {
     return null;
   }
+}
+
+function localKeys(prefix: string): string[] {
+  const keys: string[] = [];
+  for (let index = 0; index < localStorage.length; index += 1) {
+    const key = localStorage.key(index);
+    if (key?.startsWith(prefix)) keys.push(key);
+  }
+  return keys;
+}
+
+export async function storeGet<T>(key: string): Promise<T | null> {
+  if (IS_TAURI) return invoke<T | null>('store_get', { key });
+  return localGet<T>(`dv:store:${key}`);
 }
 
 export async function storeSet(key: string, value: unknown): Promise<void> {
@@ -265,26 +309,18 @@ export async function storeSet(key: string, value: unknown): Promise<void> {
   localStorage.setItem(`dv:store:${key}`, JSON.stringify(value));
 }
 
-export async function storeDelete(key: string): Promise<void> {
-  if (IS_TAURI) {
-    await invoke('store_delete', { key });
-    return;
+export async function storageRecoveryNotices(): Promise<string[]> {
+  if (!IS_TAURI) return [];
+  try {
+    return await invoke<string[]>('storage_recovery_notices');
+  } catch {
+    return [];
   }
-  localStorage.removeItem(`dv:store:${key}`);
 }
 
 export async function historyGet(key: string): Promise<HistoryRecord | null> {
-  if (IS_TAURI) {
-    return invoke<HistoryRecord | null>('history_get', { key });
-  }
-
-  const raw = localStorage.getItem(`dv:history:${key}`);
-  if (!raw) return null;
-  try {
-    return JSON.parse(raw) as HistoryRecord;
-  } catch {
-    return null;
-  }
+  if (IS_TAURI) return invoke<HistoryRecord | null>('history_get', { key });
+  return localGet<HistoryRecord>(`dv:history:${key}`);
 }
 
 export async function historyPut(key: string, record: HistoryRecord): Promise<void> {
@@ -295,39 +331,24 @@ export async function historyPut(key: string, record: HistoryRecord): Promise<vo
   localStorage.setItem(`dv:history:${key}`, JSON.stringify(record));
 }
 
-export async function historyDelete(key: string): Promise<void> {
-  if (IS_TAURI) {
-    await invoke('history_delete', { key });
-    return;
+export async function historyFindByFingerprint(fingerprint: string): Promise<HistoryRecord | null> {
+  if (!IS_TAURI || !fingerprint) return null;
+  try {
+    return await invoke<HistoryRecord | null>('history_find_by_fingerprint', { fingerprint });
+  } catch {
+    return null;
   }
-  localStorage.removeItem(`dv:history:${key}`);
 }
 
 export async function historyExportAll(): Promise<HistoryRecord[]> {
-  if (IS_TAURI) {
-    return invoke<HistoryRecord[]>('history_export_all');
-  }
-
-  const records: HistoryRecord[] = [];
-  for (let index = 0; index < localStorage.length; index += 1) {
-    const key = localStorage.key(index);
-    if (!key?.startsWith('dv:history:')) continue;
-    const raw = localStorage.getItem(key);
-    if (!raw) continue;
-    try {
-      records.push(JSON.parse(raw) as HistoryRecord);
-    } catch {
-      // Skip corrupted entries.
-    }
-  }
-  return records;
+  if (IS_TAURI) return invoke<HistoryRecord[]>('history_export_all');
+  return localKeys('dv:history:')
+    .map((key) => localGet<HistoryRecord>(key))
+    .filter((record): record is HistoryRecord => Boolean(record));
 }
 
 export async function historyImport(records: HistoryRecord[]): Promise<number> {
-  if (IS_TAURI) {
-    return invoke<number>('history_import', { records });
-  }
-
+  if (IS_TAURI) return invoke<number>('history_import', { records });
   let imported = 0;
   for (const record of records) {
     if (!record.key) continue;
@@ -338,34 +359,18 @@ export async function historyImport(records: HistoryRecord[]): Promise<number> {
 }
 
 export async function historyClear(): Promise<number> {
-  if (IS_TAURI) {
-    return invoke<number>('history_clear');
-  }
-
-  const keys: string[] = [];
-  for (let index = 0; index < localStorage.length; index += 1) {
-    const key = localStorage.key(index);
-    if (key?.startsWith('dv:history:')) keys.push(key);
-  }
-  for (const key of keys) localStorage.removeItem(key);
+  if (IS_TAURI) return invoke<number>('history_clear');
+  const keys = localKeys('dv:history:');
+  keys.forEach((key) => localStorage.removeItem(key));
   return keys.length;
 }
 
 export async function customThemesList(): Promise<ThemeFileLike[]> {
-  if (IS_TAURI) {
-    return invoke<ThemeFileLike[]>('themes_list');
-  }
-
-  const themes: ThemeFileLike[] = [];
-  for (let index = 0; index < localStorage.length; index += 1) {
-    const key = localStorage.key(index);
-    if (!key?.startsWith('dv:theme:')) continue;
-    const css = localStorage.getItem(key);
-    if (css) {
-      themes.push({ file_name: `${key.slice('dv:theme:'.length)}.css`, css });
-    }
-  }
-  return themes;
+  if (IS_TAURI) return invoke<ThemeFileLike[]>('themes_list');
+  return localKeys('dv:theme:').map((key) => ({
+    file_name: `${key.slice('dv:theme:'.length)}.css`,
+    css: localStorage.getItem(key) ?? '',
+  }));
 }
 
 export async function saveCustomTheme(id: string, css: string): Promise<void> {
@@ -385,92 +390,35 @@ export async function deleteCustomTheme(id: string): Promise<void> {
 }
 
 export async function storageInfo(): Promise<StorageInfo> {
-  if (IS_TAURI) {
-    return invoke<StorageInfo>('storage_info');
-  }
-
-  let historyCount = 0;
-  let themeCount = 0;
+  if (IS_TAURI) return invoke<StorageInfo>('storage_info');
   let bytes = 0;
-
-  for (let index = 0; index < localStorage.length; index += 1) {
-    const key = localStorage.key(index);
-    if (!key) continue;
-    const value = localStorage.getItem(key) ?? '';
-    if (key.startsWith('dv:history:')) {
-      historyCount += 1;
-      bytes += value.length;
-    }
-    if (key.startsWith('dv:theme:')) {
-      themeCount += 1;
-      bytes += value.length;
-    }
-  }
-
-  return {
-    data_dir: 'Browser localStorage',
-    history_count: historyCount,
-    theme_count: themeCount,
-    bytes,
-  };
+  const history = localKeys('dv:history:');
+  const themes = localKeys('dv:theme:');
+  for (const key of [...history, ...themes]) bytes += (localStorage.getItem(key) ?? '').length;
+  return { data_dir: 'Browser localStorage', history_count: history.length, theme_count: themes.length, bytes };
 }
 
-export async function pickTextImportFile(): Promise<ImportedTextFile | null> {
-  if (IS_TAURI) {
-    const path = await openDialog({
-      multiple: false,
-      directory: false,
-      filters: TEXT_FILTERS,
-    });
-    if (!path || Array.isArray(path)) return null;
-    const contents = await invoke<string>('read_text_file', { path });
-    const name = path.split(/[\\/]/).pop() ?? path;
-    return { path, name, contents };
-  }
-
-  const input =
-    document.querySelector<HTMLInputElement>('#dv-import-input') ??
-    (() => {
-      const element = document.createElement('input');
-      element.id = 'dv-import-input';
-      element.type = 'file';
-      element.accept = '.json,.css,.txt,.md';
-      element.style.display = 'none';
-      document.body.appendChild(element);
-      return element;
-    })();
-
-  return new Promise((resolve) => {
-    const onChange = async () => {
-      const file = input.files?.[0];
-      input.value = '';
-      input.removeEventListener('change', onChange);
-      if (!file) {
-        resolve(null);
-        return;
-      }
-      resolve({
-        path: `web://${file.name}`,
-        name: file.name,
-        contents: await file.text(),
-      });
-    };
-    input.addEventListener('change', onChange);
-    input.click();
-  });
-}
+/* ---------------------------------------------------------------------------
+   Shell integration
+   ------------------------------------------------------------------------- */
 
 export async function revealInExplorer(path: string): Promise<void> {
   if (!IS_TAURI) return;
   await revealItemInDir(path);
 }
 
-export async function openFolder(path: string): Promise<void> {
+export async function openDataFolder(): Promise<void> {
   if (!IS_TAURI) return;
-  await openPath(path);
+  await invoke('open_data_folder');
+}
+
+export async function openWithDefaultApp(path: string): Promise<void> {
+  if (!IS_TAURI) throw new Error('Opening with the default app works in the desktop app.');
+  await invoke('open_with_default_app', { path });
 }
 
 export async function openExternal(url: string): Promise<void> {
+  if (!/^(https?:|mailto:)/i.test(url)) throw new Error('Only web and mail links open externally.');
   if (!IS_TAURI) {
     window.open(url, '_blank', 'noopener,noreferrer');
     return;
@@ -478,20 +426,22 @@ export async function openExternal(url: string): Promise<void> {
   await openUrl(url);
 }
 
-export async function openWithDefaultApp(path: string): Promise<void> {
-  if (!IS_TAURI) return;
-  await openPath(path);
+export async function addRecentDocument(path: string): Promise<void> {
+  if (!IS_TAURI || path.startsWith('web://')) return;
+  try {
+    await invoke('add_recent_document', { path });
+  } catch {
+    // Jump List integration is best-effort.
+  }
 }
 
-export async function listenForSecondInstance(
-  callback: (paths: string[]) => void,
-): Promise<() => void> {
+export async function listenForSecondInstance(callback: (paths: string[]) => void): Promise<() => void> {
   if (!IS_TAURI) return () => {};
   return listen<string[]>('docviewer://open', (event) => callback(event.payload));
 }
 
 export async function listenForFileDrop(
-  onFiles: (files: DocFile[]) => void,
+  onFiles: (result: StatResult) => void,
   onState: (active: boolean) => void,
 ): Promise<() => void> {
   if (IS_TAURI) {
@@ -510,9 +460,7 @@ export async function listenForFileDrop(
     });
   }
 
-  const hasFiles = (event: DragEvent) =>
-    Array.from(event.dataTransfer?.types ?? []).includes('Files');
-
+  const hasFiles = (event: DragEvent) => Array.from(event.dataTransfer?.types ?? []).includes('Files');
   const onDragOver = (event: DragEvent) => {
     if (!hasFiles(event)) return;
     event.preventDefault();
@@ -525,16 +473,19 @@ export async function listenForFileDrop(
     if (!hasFiles(event)) return;
     event.preventDefault();
     onState(false);
-    const files = Array.from(event.dataTransfer?.files ?? [])
-      .map(docFileFromFile)
-      .filter((file): file is DocFile => Boolean(file));
-    onFiles(files);
+    const files: DocFile[] = [];
+    const failures: OpenFailure[] = [];
+    for (const file of Array.from(event.dataTransfer?.files ?? [])) {
+      const doc = docFileFromFile(file);
+      if (doc) files.push(doc);
+      else failures.push({ path: file.name, name: file.name, reason: 'This file type is not supported.' });
+    }
+    onFiles({ files, failures });
   };
 
   window.addEventListener('dragover', onDragOver);
   window.addEventListener('dragleave', onDragLeave);
   window.addEventListener('drop', onDrop);
-
   return () => {
     window.removeEventListener('dragover', onDragOver);
     window.removeEventListener('dragleave', onDragLeave);
@@ -548,18 +499,15 @@ export async function startupFiles(): Promise<string[]> {
 }
 
 export async function windowMinimize(): Promise<void> {
-  if (!IS_TAURI) return;
-  await getCurrentWindow().minimize();
+  if (IS_TAURI) await getCurrentWindow().minimize();
 }
 
 export async function windowToggleMaximize(): Promise<void> {
-  if (!IS_TAURI) return;
-  await getCurrentWindow().toggleMaximize();
+  if (IS_TAURI) await getCurrentWindow().toggleMaximize();
 }
 
 export async function windowClose(): Promise<void> {
-  if (!IS_TAURI) return;
-  await getCurrentWindow().close();
+  if (IS_TAURI) await getCurrentWindow().close();
 }
 
 export async function windowIsMaximized(): Promise<boolean> {
@@ -575,16 +523,28 @@ export async function setWindowTitle(title: string): Promise<void> {
   await getCurrentWindow().setTitle(title);
 }
 
-export async function setNativeTheme(appearance: 'dark' | 'light'): Promise<void> {
+/** Native title-bar appearance; null follows Windows. */
+export async function setNativeTheme(appearance: 'dark' | 'light' | null): Promise<void> {
   if (!IS_TAURI) return;
   await getCurrentWindow().setTheme(appearance);
+}
+
+/** Taskbar progress while a large document loads (O11). */
+export async function setTaskbarProgress(active: boolean): Promise<void> {
+  if (!IS_TAURI) return;
+  try {
+    await getCurrentWindow().setProgressBar({
+      status: active ? ProgressBarStatus.Indeterminate : ProgressBarStatus.None,
+    });
+  } catch {
+    // Not available on every shell.
+  }
 }
 
 export async function toggleFullscreen(): Promise<void> {
   if (!IS_TAURI) return;
   const windowHandle = getCurrentWindow();
-  const isFullscreen = await windowHandle.isFullscreen();
-  await windowHandle.setFullscreen(!isFullscreen);
+  await windowHandle.setFullscreen(!(await windowHandle.isFullscreen()));
 }
 
 export async function onWindowResized(callback: () => void): Promise<() => void> {
@@ -593,7 +553,6 @@ export async function onWindowResized(callback: () => void): Promise<() => void>
     window.addEventListener('resize', handler);
     return () => window.removeEventListener('resize', handler);
   }
-
   return getCurrentWindow().onResized(() => callback());
 }
 
@@ -613,9 +572,6 @@ export async function growWindowForPanes(count: number): Promise<void> {
   const outer = (await windowHandle.outerPosition()).toLogical(scale);
 
   const target = targetWindowSize(count, inner, monitorSize);
-  const columns = chooseColumns(count, target.width);
-  void columns;
-
   if (target.width <= inner.width && target.height <= inner.height) return;
 
   await windowHandle.setSize(new LogicalSize(target.width, target.height));
@@ -624,32 +580,52 @@ export async function growWindowForPanes(count: number): Promise<void> {
   const maxY = monitorPosition.y + monitorSize.height - target.height;
   const nextX = Math.min(Math.max(outer.x, monitorPosition.x), Math.max(monitorPosition.x, maxX));
   const nextY = Math.min(Math.max(outer.y, monitorPosition.y), Math.max(monitorPosition.y, maxY));
-
   await windowHandle.setPosition(new LogicalPosition(nextX, nextY));
 }
 
-export async function getAppVersion(): Promise<string> {
-  if (!IS_TAURI) return APP_VERSION;
-  return getVersion();
+/* ---------------------------------------------------------------------------
+   Parsers that live in Rust
+   ------------------------------------------------------------------------- */
+
+function desktopOnly(what: string): never {
+  throw new Error(`${what} requires the desktop app.`);
 }
 
 export async function getDocxPageInfo(path: string): Promise<DocxPageInfo> {
-  if (!IS_TAURI) {
-    throw new Error('DOCX page geometry requires the desktop app.');
-  }
+  if (!IS_TAURI) desktopOnly('DOCX page geometry');
   return invoke<DocxPageInfo>('docx_page_info', { path });
 }
 
 export async function getSpreadsheet(path: string): Promise<SpreadsheetDoc> {
-  if (!IS_TAURI) {
-    throw new Error('Spreadsheet parsing requires the desktop app.');
-  }
+  if (!IS_TAURI) desktopOnly('Spreadsheet parsing');
   return invoke<SpreadsheetDoc>('parse_spreadsheet', { path });
 }
 
 export async function getXml(path: string): Promise<XmlDoc> {
-  if (!IS_TAURI) {
-    throw new Error('XML parsing requires the desktop app.');
-  }
+  if (!IS_TAURI) desktopOnly('XML parsing');
   return invoke<XmlDoc>('parse_xml', { path });
+}
+
+export async function epubOpen(path: string): Promise<EpubBook> {
+  if (!IS_TAURI) desktopOnly('Reading EPUB books');
+  return invoke<EpubBook>('epub_open', { path });
+}
+
+export async function epubRead(path: string, href: string): Promise<Uint8Array> {
+  return new Uint8Array(await invoke<ArrayBuffer>('epub_read', { path, href }));
+}
+
+export async function convertOdt(path: string): Promise<string> {
+  if (!IS_TAURI) desktopOnly('Reading OpenDocument text');
+  return invoke<string>('convert_odt', { path });
+}
+
+export async function convertPptx(path: string): Promise<PptxSlide[]> {
+  if (!IS_TAURI) desktopOnly('Reading presentations');
+  return invoke<PptxSlide[]>('convert_pptx', { path });
+}
+
+export async function convertRtf(path: string): Promise<string> {
+  if (!IS_TAURI) desktopOnly('Reading rich text');
+  return invoke<string>('convert_rtf', { path });
 }

@@ -3,27 +3,27 @@
   "id": "solar-dusk",
   "name": "Solar Dusk",
   "appearance": "dark",
-  "description": "Dark sepia with a honey accent. Low-glare and warm.",
-  "author": "Day For Nite",
+  "description": "Lamplight: vivid honey gold on a deep sepia floor.",
+  "author": "Gustav Rlo",
   "version": "1.0.0",
   "order": 9,
   "swatches": [
-    "#171310",
-    "#221C17",
-    "#E2D3BE",
-    "#D3A05C"
+    "#1A1309",
+    "#2A2014",
+    "#F0DFC4",
+    "#FFC15E"
   ]
 }
 */
 :root {
-  --dv-accent: #D3A05C;
-  --dv-accent-text: #140F0B;
-  --dv-bg: #171310;
-  --dv-bg-alt: #191512;
-  --dv-border: #302820;
-  --dv-border-strong: #3D3329;
-  --dv-code-bg: #1B1713;
-  --dv-code-text: #DCCDB8;
+  --dv-accent: #FFC15E;
+  --dv-accent-text: #171005;
+  --dv-bg: #1A1309;
+  --dv-bg-alt: #1E160C;
+  --dv-border: #3A2D1D;
+  --dv-border-strong: #4B3A24;
+  --dv-code-bg: #1A140C;
+  --dv-code-text: #E6D3B4;
   --dv-font-body: "Inter Variable", "Segoe UI", system-ui, sans-serif;
   --dv-font-mono: "JetBrains Mono Variable", Consolas, monospace;
   --dv-font-ui: "Inter Variable", "Segoe UI", system-ui, sans-serif;
@@ -32,25 +32,25 @@
   --dv-hl-sage: rgba(145, 170, 135, 0.28);
   --dv-hl-sky: rgba(130, 160, 185, 0.28);
   --dv-hl-violet: rgba(175, 150, 190, 0.28);
-  --dv-inset: #1B1713;
-  --dv-letter-spacing: 0.005em;
-  --dv-line-height: 1.72;
-  --dv-link: #E0B678;
-  --dv-measure: 68ch;
-  --dv-paragraph-gap: 0.9em;
-  --dv-quote: #B8A78F;
+  --dv-inset: #21180D;
+  --dv-letter-spacing: 0.002em;
+  --dv-line-height: 1.80;
+  --dv-link: #FFD07F;
+  --dv-measure: 62ch;
+  --dv-paragraph-gap: 1.00em;
+  --dv-quote: #C4AC88;
   --dv-radius-lg: 16px;
   --dv-radius-md: 12px;
   --dv-radius-sm: 6px;
-  --dv-reading-size: 18px;
-  --dv-scrollbar: #302820;
-  --dv-scrollbar-hover: #52483C;
-  --dv-selection: rgba(211, 160, 92, 0.28);
+  --dv-reading-size: 19px;
+  --dv-scrollbar: #3A2D1D;
+  --dv-scrollbar-hover: #5C4A31;
+  --dv-selection: rgba(255, 193, 94, 0.30);
   --dv-shadow: 0 18px 48px rgba(0, 0, 0, 0.34);
-  --dv-surface: #221C17;
-  --dv-surface-alt: #27201A;
-  --dv-text: #E2D3BE;
-  --dv-text-disabled: #52483C;
-  --dv-text-secondary: #B8A78F;
-  --dv-text-tertiary: #82725E;
+  --dv-surface: #2A2014;
+  --dv-surface-alt: #33271A;
+  --dv-text: #F0DFC4;
+  --dv-text-disabled: #51442F;
+  --dv-text-secondary: #C4AC88;
+  --dv-text-tertiary: #907A5B;
 }

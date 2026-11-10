@@ -3,28 +3,28 @@
   "id": "ink-bone",
   "name": "Ink & Bone",
   "appearance": "dark",
-  "description": "Neutral graphite with bone text and muted gold.",
-  "author": "Day For Nite",
+  "description": "Archive: bone, gold and newsprint, built for dense reference reading.",
+  "author": "Gustav Rlo",
   "version": "1.0.0",
   "order": 6,
   "swatches": [
-    "#161616",
-    "#1F1F1D",
-    "#DDD8D0",
-    "#C0A46B"
+    "#141312",
+    "#24241F",
+    "#F4EFE5",
+    "#D9B36C"
   ]
 }
 */
 :root {
-  --dv-accent: #C0A46B;
-  --dv-accent-text: #121212;
-  --dv-bg: #161616;
-  --dv-bg-alt: #181818;
-  --dv-border: #2A2A27;
-  --dv-border-strong: #353530;
-  --dv-code-bg: #1A1A18;
-  --dv-code-text: #D6D1C9;
-  --dv-font-body: "Inter Variable", "Segoe UI", system-ui, sans-serif;
+  --dv-accent: #D9B36C;
+  --dv-accent-text: #14110B;
+  --dv-bg: #141312;
+  --dv-bg-alt: #181816;
+  --dv-border: #33332D;
+  --dv-border-strong: #42423A;
+  --dv-code-bg: #171715;
+  --dv-code-text: #E1D8CA;
+  --dv-font-body: "Newsreader Variable", Georgia, serif;
   --dv-font-mono: "JetBrains Mono Variable", Consolas, monospace;
   --dv-font-ui: "Inter Variable", "Segoe UI", system-ui, sans-serif;
   --dv-hl-amber: rgba(192, 164, 107, 0.30);
@@ -32,25 +32,25 @@
   --dv-hl-sage: rgba(145, 170, 140, 0.28);
   --dv-hl-sky: rgba(130, 165, 190, 0.28);
   --dv-hl-violet: rgba(170, 155, 195, 0.28);
-  --dv-inset: #1A1A18;
-  --dv-letter-spacing: 0.005em;
-  --dv-line-height: 1.72;
-  --dv-link: #D3B77C;
-  --dv-measure: 68ch;
-  --dv-paragraph-gap: 0.9em;
-  --dv-quote: #AFA8A0;
+  --dv-inset: #1B1B18;
+  --dv-letter-spacing: 0.003em;
+  --dv-line-height: 1.58;
+  --dv-link: #E7C98E;
+  --dv-measure: 74ch;
+  --dv-paragraph-gap: 0.75em;
+  --dv-quote: #BFB7A9;
   --dv-radius-lg: 16px;
   --dv-radius-md: 12px;
   --dv-radius-sm: 6px;
-  --dv-reading-size: 18px;
-  --dv-scrollbar: #2A2A27;
-  --dv-scrollbar-hover: #4C4741;
-  --dv-selection: rgba(192, 164, 107, 0.28);
+  --dv-reading-size: 18.5px;
+  --dv-scrollbar: #33332D;
+  --dv-scrollbar-hover: #55544B;
+  --dv-selection: rgba(217, 179, 108, 0.28);
   --dv-shadow: 0 18px 48px rgba(0, 0, 0, 0.34);
-  --dv-surface: #1F1F1D;
-  --dv-surface-alt: #232321;
-  --dv-text: #DDD8D0;
-  --dv-text-disabled: #4C4741;
-  --dv-text-secondary: #AFA8A0;
-  --dv-text-tertiary: #7B746C;
+  --dv-surface: #24241F;
+  --dv-surface-alt: #2B2B26;
+  --dv-text: #F4EFE5;
+  --dv-text-disabled: #4B463E;
+  --dv-text-secondary: #BFB7A9;
+  --dv-text-tertiary: #8A8275;
 }

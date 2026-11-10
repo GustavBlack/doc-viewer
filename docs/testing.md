@@ -26,28 +26,64 @@ cargo clippy --all-targets -- -D warnings
 
 | Area | File | What is checked |
 | --- | --- | --- |
-| File kinds | `src/lib/files.test.ts` | Extension mapping, formatting, word counts, keys |
-| Layout | `src/lib/layout.test.ts` | Column selection, row counts, window growth caps |
-| Preferences | `src/lib/prefs.test.ts` | Clamping, theme/default/override merge |
-| Themes | `src/lib/themes.test.ts` | Metadata parsing, variable validation, sanitization, built-in inventory, contrast |
-| Anchors | `src/lib/anchors.test.ts` | Text indexing, quote resolution, highlight wrapping, find controller |
-| Utilities | `src/lib/utils.test.ts` | Clamp, IDs, regex escaping, whitespace normalization |
-| Defaults | `src/lib/defaults.test.ts` | Token completeness, fallback coverage, setting defaults |
+| Formats and files | `src/lib/files.test.ts` | Registry consistency, kinds, names, paths, word counts |
+| Anchors and find | `src/lib/anchors.test.ts` | Text index, offsets, quote resolution, marks fallback, find options |
+| Sanitizer | `src/lib/sanitize.test.ts` | Inline styles, forms, deferred images, scripts |
+| Markdown and links | `src/lib/markdown.test.ts` | Front matter, math, footnotes, slugs, alerts, link classification |
+| Highlighting | `src/lib/highlight.test.ts` | Grammar loading, aliases, line splitting |
+| Text lines | `src/lib/textLines.test.ts` | Line index, log levels |
+| JSON | `src/lib/json.test.ts` | Comments, JSON Lines, paths |
+| Notebooks | `src/lib/notebook.test.ts` | Cells, outputs, ANSI stripping |
+| PDF math | `src/lib/pdfMath.test.ts` | Fit modes, canvas cap, page offsets |
+| Sheet layout | `src/lib/sheetLayout.test.ts` | Wrapping, offsets, TSV, sort, summaries |
+| Shortcuts | `src/lib/shortcuts.test.ts` | Matching, and that every listed shortcut has an action |
+| View modes | `src/lib/viewModes.test.ts` | Modes per format |
+| Scroll | `src/lib/scroll.test.ts` | Easing, jump durations, back/forward stack |
+| Helpers | `src/lib/helpers.test.ts` | Disk-change detection, outline spy, wheel easing, CSV and XML fallbacks, settings normalization |
+| Themes | `src/lib/themes.test.ts` | Parsing, sanitizing, contrast on every surface, optional tokens |
+| Type scale | `src/styles/typeScale.test.ts` | No interface font size below 10 px |
+| Layout, prefs, defaults, utils | `src/lib/*.test.ts` | Grid, spans, preference layers, defaults |
 
-Add a test for every new pure function in `src/lib/`. Add a Rust unit test for
-every parser and every limit.
+Rust tests (`cargo test`) cover paths and file keys, sniffing, encodings,
+spreadsheets (offsets, dates, hidden sheets, merges, CSV), XML (prefixes,
+errors, mixed content, depth), EPUB, ODT, PPTX, RTF, storage recovery, and the
+association list.
 
-## Browser smoke tests
+## Browser tests
 
-Playwright runs against `npm run preview` at `http://127.0.0.1:4173`. The app
-detects the absence of Tauri and uses browser fallbacks. The smoke test checks:
+`npm run test:e2e` generates fixtures (`scripts/make-fixtures.mjs`), builds,
+and runs Playwright against `npm run preview` at `http://127.0.0.1:4173`.
 
-- The shell renders with the Doc Viewer brand and empty state.
-- The theme popover opens and lists built-in themes.
-- Preferences opens on the Reading tab and can switch tabs.
-- Keyboard shortcuts dialog opens.
+- `smoke.spec.ts`: shell, theme picker, preferences tabs, shortcuts.
+- `interactions.spec.ts`: outline jump, empty start, reading popover typeface,
+  spreadsheet wrap and resize, context menu size.
+- `scroll-timing.spec.ts`: jump durations and the Instant setting.
+- `regressions.spec.ts`: one test per fixed defect (paragraph spacing, code and
+  table scrolling, menus, F1, empty files, front matter, code colouring, anchor
+  links, table alignment, document overlays), performance budgets (find in a
+  long document, large code files, PDF windowing and find), XML find, and an
+  axe accessibility smoke test.
 
-Document parsing is not covered in the browser because it requires Rust commands.
+Excel, DOCX layout, EPUB, ODT, PPTX, RTF, and encodings need the Rust commands
+and are covered by Rust tests and the desktop matrix below.
+
+## Checks for the installed build
+
+These depend on the Tauri shell:
+
+- [ ] "Open with Default App" and "Open folder" work; a `.bat` is refused.
+- [ ] Double-clicking the empty title bar maximizes once; the brand drags.
+- [ ] A relative Markdown link opens the linked file in a new pane.
+- [ ] Images next to a Markdown file appear; remote images show a placeholder.
+- [ ] A PDF with CJK text and a scanned PDF render fully.
+- [ ] The window can be dragged while a large workbook loads.
+- [ ] An XSD shows `xs:` prefixes; a broken XML file shows the error banner.
+- [ ] A sheet whose data starts at C5 is labelled from C5; hidden sheets toggle.
+- [ ] Highlights made in 0.1.x are still there after upgrading.
+- [ ] Two panes on different themes show their own highlight colours.
+- [ ] The console shows no CSP violations after opening one file of each type.
+- [ ] A UTF-16 text file and a Windows-1251 file decode correctly.
+- [ ] Editing an open Markdown file elsewhere shows the "Changed on disk" pill.
 
 ## Manual desktop test matrix
 
@@ -77,6 +113,10 @@ and confirm the reading position and highlights are restored.
       looks reasonable; no scripts run.
 - [ ] XLSX: sheet tabs, sticky header, numeric/date/boolean cells, large sheet
       scrolls smoothly, truncation notice appears at the row limit.
+- [ ] Spreadsheet columns and rows resize by dragging dividers; double-clicking
+      a column divider auto-fits it; double-clicking a row divider resets it.
+- [ ] The Wrap toggle shows full cell contents without clipping, and preserves
+      the visible row while the layout reflows.
 - [ ] XLS and ODS: open without crashing; unsupported constructs degrade
       gracefully.
 - [ ] CSV and TSV: comma/tab parsing, quoted fields, header detection.
@@ -87,27 +127,36 @@ and confirm the reading position and highlights are restored.
 - [ ] HTML: body renders sanitized; scripts, iframes, and event handlers are
       absent; links open externally.
 - [ ] TXT and LOG: plain reading surface, find, highlights.
-- [ ] Code: syntax highlighting, line wrapping, find, no editing.
+- [ ] Code: syntax highlighting, line numbers, Wrap lines toggle, go to line,
+      find, no editing. JSON opens as a tree with a Source view.
 - [ ] Unsupported extension: clear error message, no crash.
 - [ ] Missing file: clear error message, no crash.
 - [ ] File over 512 MB: refused with a size message.
 
 ### Reading experience
 
-- [ ] Outline toggles with `Ctrl+B`; clicking an item scrolls to the heading.
+- [ ] Outline toggles with `Ctrl+B`; clicking an item scrolls to the heading in
+      two seconds with eased motion, and the heading lands flush at the top of
+      the pane without clipping.
 - [ ] Find opens with `Ctrl+F`; Enter/Shift+Enter cycle matches; Escape closes.
-- [ ] Selecting text shows the highlight menu; each of the five colors persists
-      after reload.
+- [ ] Selecting text shows the highlight popover; each of the five colors and
+      notes persist after reload; export produces Markdown.
 - [ ] Highlights panel lists quotes, scrolls to them, and deletes them.
 - [ ] Highlight anchors survive a font-size change and a window resize.
-- [ ] Text size controls (`Ctrl+=`, `Ctrl+-`, `Ctrl+0`) work per pane.
+- [ ] Text size controls (`Ctrl+=`, `Ctrl+-`, `Ctrl+0`, Ctrl+wheel) change the
+      theme's text size; in PDFs, images, and sheets they zoom the pane.
 - [ ] Reading preferences persist per theme.
+- [ ] The pane context menu offers all seven typefaces; choosing one changes
+      only the reading face and persists for that theme.
+- [ ] Newsreader, IBM Plex Sans, and Atkinson Hyperlegible render correctly in
+      dark and light themes.
 - [ ] Smooth scrolling is gentle and does not fight trackpad gestures.
 - [ ] Reduced motion disables easing.
 
 ### Themes
 
-- [ ] All 14 built-in themes apply without reload.
+- [ ] All 16 built-in themes apply without reload; the window frame keeps the
+      default theme.
 - [ ] Each theme is readable: body, secondary, tertiary, links, accent buttons.
 - [ ] Light themes set a light native color scheme; dark themes set dark.
 - [ ] Theme choice persists per file type when enabled.
@@ -129,13 +178,19 @@ and confirm the reading position and highlights are restored.
 ### Persistence and data
 
 - [ ] Recent files list updates and is capped at the configured limit.
-- [ ] History restores scroll position, zoom, PDF page, and highlights.
+- [ ] Closing the window and relaunching starts with an empty reading room; no
+      panes from the previous window reopen.
+- [ ] History restores scroll position, zoom, PDF page, and highlights when a
+      document is opened again.
 - [ ] Snapshot JSON export contains settings, history, recent, and themes.
 - [ ] Snapshot ZIP export and import round-trip on a clean install.
 - [ ] "Clear history" requires confirmation and does not delete documents.
-- [ ] App data lives under `%APPDATA%\com.dayfornite.docviewer`.
+- [ ] App data lives under `%APPDATA%\com.gustavrlo.docviewer`.
 - [ ] Uninstall interactively: prompt offers to delete app data.
-- [ ] Silent upgrade: settings, themes, history, and highlights are preserved.
+- [ ] Install version N, create settings, themes, history, and highlights, then
+      run version N+1. The installer shows a single Update choice and does not
+      require a manual uninstall.
+- [ ] After the update, app data survived and the app opens the new version.
 
 ### Security and robustness
 

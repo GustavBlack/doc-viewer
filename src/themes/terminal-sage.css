@@ -3,54 +3,54 @@
   "id": "terminal-sage",
   "name": "Terminal Sage",
   "appearance": "dark",
-  "description": "Near-black green-grey with a phosphor-sage accent.",
-  "author": "Day For Nite",
+  "description": "Phosphor: a deliberate terminal room in phosphor green and mono type.",
+  "author": "Gustav Rlo",
   "version": "1.0.0",
   "order": 10,
   "swatches": [
-    "#101312",
-    "#181D1A",
-    "#CFD8D0",
-    "#9CB89C"
+    "#08120A",
+    "#122013",
+    "#D6E4D2",
+    "#7CF08C"
   ]
 }
 */
 :root {
-  --dv-accent: #9CB89C;
-  --dv-accent-text: #0C100E;
-  --dv-bg: #101312;
-  --dv-bg-alt: #121615;
-  --dv-border: #232B26;
-  --dv-border-strong: #2D3731;
-  --dv-code-bg: #141817;
-  --dv-code-text: #C8D2C9;
-  --dv-font-body: "Inter Variable", "Segoe UI", system-ui, sans-serif;
+  --dv-accent: #7CF08C;
+  --dv-accent-text: #041006;
+  --dv-bg: #08120A;
+  --dv-bg-alt: #0C130D;
+  --dv-border: #1E3320;
+  --dv-border-strong: #29452B;
+  --dv-code-bg: #142416;
+  --dv-code-text: #CFF5CF;
+  --dv-font-body: "JetBrains Mono Variable", Consolas, monospace;
   --dv-font-mono: "JetBrains Mono Variable", Consolas, monospace;
-  --dv-font-ui: "Inter Variable", "Segoe UI", system-ui, sans-serif;
+  --dv-font-ui: "JetBrains Mono Variable", Consolas, monospace;
   --dv-hl-amber: rgba(205, 165, 110, 0.28);
   --dv-hl-rose: rgba(185, 140, 150, 0.28);
   --dv-hl-sage: rgba(156, 184, 156, 0.30);
   --dv-hl-sky: rgba(125, 165, 190, 0.28);
   --dv-hl-violet: rgba(170, 155, 195, 0.28);
-  --dv-inset: #141817;
-  --dv-letter-spacing: 0.005em;
-  --dv-line-height: 1.72;
-  --dv-link: #B4CDB4;
-  --dv-measure: 68ch;
-  --dv-paragraph-gap: 0.9em;
-  --dv-quote: #A0ADA3;
+  --dv-inset: #0D170E;
+  --dv-letter-spacing: 0.010em;
+  --dv-line-height: 1.55;
+  --dv-link: #A6FFB0;
+  --dv-measure: 76ch;
+  --dv-paragraph-gap: 0.65em;
+  --dv-quote: #9BBB9B;
   --dv-radius-lg: 16px;
   --dv-radius-md: 12px;
   --dv-radius-sm: 6px;
-  --dv-reading-size: 18px;
-  --dv-scrollbar: #232B26;
-  --dv-scrollbar-hover: #465149;
-  --dv-selection: rgba(156, 184, 156, 0.28);
+  --dv-reading-size: 16px;
+  --dv-scrollbar: #1E3320;
+  --dv-scrollbar-hover: #345437;
+  --dv-selection: rgba(124, 240, 140, 0.30);
   --dv-shadow: 0 18px 48px rgba(0, 0, 0, 0.36);
-  --dv-surface: #181D1A;
-  --dv-surface-alt: #1C211E;
-  --dv-text: #CFD8D0;
-  --dv-text-disabled: #465149;
-  --dv-text-secondary: #A0ADA3;
-  --dv-text-tertiary: #6D7A71;
+  --dv-surface: #122013;
+  --dv-surface-alt: #162817;
+  --dv-text: #D6E4D2;
+  --dv-text-disabled: #344634;
+  --dv-text-secondary: #9BBB9B;
+  --dv-text-tertiary: #648264;
 }

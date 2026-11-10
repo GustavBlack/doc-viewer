@@ -12,8 +12,8 @@
   MessageBox MB_YESNO|MB_ICONEXCLAMATION "Uninstalling Doc Viewer will permanently delete your settings, themes, reading history, and highlights.$\r$\n$\r$\nExport a snapshot first from Preferences > Data if you want to keep them.$\r$\n$\r$\nDelete all Doc Viewer data?" IDYES docviewer_purge IDNO docviewer_skip_purge
 
   docviewer_purge:
-    RMDir /r "$APPDATA\com.dayfornite.docviewer"
-    RMDir /r "$LOCALAPPDATA\com.dayfornite.docviewer"
+    RMDir /r "$APPDATA\com.gustavrlo.docviewer"
+    RMDir /r "$LOCALAPPDATA\com.gustavrlo.docviewer"
     Goto docviewer_done
 
   docviewer_skip_purge:

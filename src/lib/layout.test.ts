@@ -67,3 +67,14 @@ describe('targetWindowSize', () => {
     expect(target.height).toBe(1000);
   });
 });
+
+describe('lastPaneSpan', () => {
+  it('fills the empty cells of the last row', async () => {
+    const { lastPaneSpan } = await import('./layout');
+    expect(lastPaneSpan(3, 2)).toBe(2);
+    expect(lastPaneSpan(5, 3)).toBe(2);
+    expect(lastPaneSpan(4, 2)).toBe(1);
+    expect(lastPaneSpan(1, 1)).toBe(1);
+    expect(lastPaneSpan(7, 4)).toBe(2);
+  });
+});

@@ -3,28 +3,28 @@
   "id": "forest-quiet",
   "name": "Forest Quiet",
   "appearance": "dark",
-  "description": "Deep forest green with a soft sage accent.",
-  "author": "Day For Nite",
+  "description": "Moss Journal: field-journal green with a fern accent and a book pace.",
+  "author": "Gustav Rlo",
   "version": "1.0.0",
   "order": 4,
   "swatches": [
-    "#0F1512",
-    "#18201B",
-    "#D4DDD5",
-    "#8FAE8B"
+    "#0B1811",
+    "#172A1F",
+    "#E2EBDD",
+    "#86C77E"
   ]
 }
 */
 :root {
-  --dv-accent: #8FAE8B;
-  --dv-accent-text: #0C120E;
-  --dv-bg: #0F1512;
-  --dv-bg-alt: #111815;
-  --dv-border: #243029;
-  --dv-border-strong: #2D3A32;
-  --dv-code-bg: #131A16;
-  --dv-code-text: #CDD8CE;
-  --dv-font-body: "Inter Variable", "Segoe UI", system-ui, sans-serif;
+  --dv-accent: #86C77E;
+  --dv-accent-text: #0A1408;
+  --dv-bg: #0B1811;
+  --dv-bg-alt: #0F1D15;
+  --dv-border: #263A2D;
+  --dv-border-strong: #344C3C;
+  --dv-code-bg: #0E1812;
+  --dv-code-text: #D3DECC;
+  --dv-font-body: "Source Serif 4 Variable", Georgia, serif;
   --dv-font-mono: "JetBrains Mono Variable", Consolas, monospace;
   --dv-font-ui: "Inter Variable", "Segoe UI", system-ui, sans-serif;
   --dv-hl-amber: rgba(200, 165, 105, 0.28);
@@ -32,25 +32,25 @@
   --dv-hl-sage: rgba(143, 174, 139, 0.30);
   --dv-hl-sky: rgba(125, 165, 190, 0.28);
   --dv-hl-violet: rgba(170, 155, 195, 0.28);
-  --dv-inset: #131A16;
-  --dv-letter-spacing: 0.005em;
-  --dv-line-height: 1.72;
-  --dv-link: #A9C4A4;
-  --dv-measure: 68ch;
-  --dv-paragraph-gap: 0.9em;
-  --dv-quote: #A2B0A4;
+  --dv-inset: #102019;
+  --dv-letter-spacing: 0.001em;
+  --dv-line-height: 1.84;
+  --dv-link: #A9D9A0;
+  --dv-measure: 62ch;
+  --dv-paragraph-gap: 1.10em;
+  --dv-quote: #AEBCA8;
   --dv-radius-lg: 16px;
   --dv-radius-md: 12px;
   --dv-radius-sm: 6px;
-  --dv-reading-size: 18px;
-  --dv-scrollbar: #243029;
-  --dv-scrollbar-hover: #465148;
-  --dv-selection: rgba(143, 174, 139, 0.28);
+  --dv-reading-size: 19px;
+  --dv-scrollbar: #263A2D;
+  --dv-scrollbar-hover: #41594A;
+  --dv-selection: rgba(134, 199, 126, 0.30);
   --dv-shadow: 0 18px 48px rgba(0, 0, 0, 0.36);
-  --dv-surface: #18201B;
-  --dv-surface-alt: #1C2520;
-  --dv-text: #D4DDD5;
-  --dv-text-disabled: #465148;
-  --dv-text-secondary: #A2B0A4;
-  --dv-text-tertiary: #6F7C72;
+  --dv-surface: #172A1F;
+  --dv-surface-alt: #1B3125;
+  --dv-text: #E2EBDD;
+  --dv-text-disabled: #41503F;
+  --dv-text-secondary: #AEBCA8;
+  --dv-text-tertiary: #7A8A75;
 }

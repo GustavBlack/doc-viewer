@@ -3,27 +3,27 @@
   "id": "graphite-rose",
   "name": "Graphite Rose",
   "appearance": "dark",
-  "description": "Warm graphite with a dusty rose accent.",
-  "author": "Day For Nite",
+  "description": "Rose Gallery: saturated rose, larger type and a narrow editorial column.",
+  "author": "Gustav Rlo",
   "version": "1.0.0",
   "order": 8,
   "swatches": [
-    "#191417",
-    "#231D21",
-    "#E0D6DA",
-    "#C08E9B"
+    "#171114",
+    "#241C21",
+    "#F0E6E9",
+    "#F08CA6"
   ]
 }
 */
 :root {
-  --dv-accent: #C08E9B;
-  --dv-accent-text: #150F12;
-  --dv-bg: #191417;
-  --dv-bg-alt: #1B1619;
-  --dv-border: #2E272B;
-  --dv-border-strong: #3A3136;
-  --dv-code-bg: #1E181C;
-  --dv-code-text: #D8CCD1;
+  --dv-accent: #F08CA6;
+  --dv-accent-text: #160A0D;
+  --dv-bg: #171114;
+  --dv-bg-alt: #1A1518;
+  --dv-border: #352A2F;
+  --dv-border-strong: #44363C;
+  --dv-code-bg: #181315;
+  --dv-code-text: #E4D2D7;
   --dv-font-body: "Inter Variable", "Segoe UI", system-ui, sans-serif;
   --dv-font-mono: "JetBrains Mono Variable", Consolas, monospace;
   --dv-font-ui: "Inter Variable", "Segoe UI", system-ui, sans-serif;
@@ -32,25 +32,25 @@
   --dv-hl-sage: rgba(140, 170, 145, 0.28);
   --dv-hl-sky: rgba(130, 165, 190, 0.28);
   --dv-hl-violet: rgba(175, 155, 195, 0.28);
-  --dv-inset: #1E181C;
-  --dv-letter-spacing: 0.005em;
-  --dv-line-height: 1.72;
-  --dv-link: #D3A7B2;
-  --dv-measure: 68ch;
-  --dv-paragraph-gap: 0.9em;
-  --dv-quote: #B4A6AC;
+  --dv-inset: #1C1619;
+  --dv-letter-spacing: 0.002em;
+  --dv-line-height: 1.76;
+  --dv-link: #FFACC0;
+  --dv-measure: 60ch;
+  --dv-paragraph-gap: 1.00em;
+  --dv-quote: #C5ADB4;
   --dv-radius-lg: 16px;
   --dv-radius-md: 12px;
   --dv-radius-sm: 6px;
-  --dv-reading-size: 18px;
-  --dv-scrollbar: #2E272B;
-  --dv-scrollbar-hover: #4F454A;
-  --dv-selection: rgba(192, 142, 155, 0.28);
+  --dv-reading-size: 19px;
+  --dv-scrollbar: #352A2F;
+  --dv-scrollbar-hover: #58484F;
+  --dv-selection: rgba(240, 140, 166, 0.30);
   --dv-shadow: 0 18px 48px rgba(0, 0, 0, 0.34);
-  --dv-surface: #231D21;
-  --dv-surface-alt: #282126;
-  --dv-text: #E0D6DA;
-  --dv-text-disabled: #4F454A;
-  --dv-text-secondary: #B4A6AC;
-  --dv-text-tertiary: #7E7177;
+  --dv-surface: #241C21;
+  --dv-surface-alt: #2C2228;
+  --dv-text: #F0E6E9;
+  --dv-text-disabled: #514247;
+  --dv-text-secondary: #C5ADB4;
+  --dv-text-tertiary: #927C83;
 }

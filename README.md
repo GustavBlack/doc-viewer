@@ -1,13 +1,13 @@
 # Doc Viewer
 
 A fast, beautiful, read-only document viewer for Windows. Doc Viewer opens
-Markdown, Word, spreadsheet, PDF, XML, HTML, text, and code files in a calm,
-themed reading room. It is a viewer, not an editor: it never writes to your
+Markdown, Word, spreadsheets, PDF, e-books, notebooks, XML, HTML, images,
+text, and code in a calm, themed reading room. It is a viewer, not an editor: it never writes to your
 documents.
 
-**Status: v0.1.0 proof of concept.** The application is functional, but the
-public release, installer signing, and long-term compatibility matrix are still
-being finalized.
+**Status: v0.2.0 preview release.** The application is functional and tested;
+installer signing and the long-term compatibility matrix are still being
+finalized. See `CHANGELOG.md` for what changed.
 
 ## Why Doc Viewer
 
@@ -18,7 +18,7 @@ being finalized.
   scroll easing, reading preferences per theme, and persistent highlights.
 - **Read-only by design.** No save button, no editing surface, no macros, no
   network calls, no telemetry.
-- **Themes that respect the text.** Fourteen built-in themes (ten dark, four
+- **Themes that respect the text.** Sixteen built-in themes (eleven dark, five
   light) with verified contrast ratios, plus import/export for custom themes.
 - **Multi-pane.** Tile two to eight documents side by side; the window grows to
   fit the layout.
@@ -27,17 +27,24 @@ being finalized.
 
 | Format | Extensions | Rendering |
 | --- | --- | --- |
-| Markdown | `.md`, `.markdown`, `.mdx` | Rendered reading view with outline, code highlighting, tables, and task lists |
-| Word | `.docx` | Converted to sanitized HTML with page geometry and outline |
-| Spreadsheets | `.xlsx`, `.xls`, `.ods`, `.csv`, `.tsv` | Virtualized grid with sheet tabs and sticky headers |
-| PDF | `.pdf` | Page canvas rendering, text selection layer, outline navigation, zoom |
-| XML | `.xml`, `.xsd`, `.xsl`, `.xslt`, `.svg` | Collapsible tree with attributes, comments, and outline |
-| HTML | `.html`, `.htm` | Sanitized document body with outline |
-| Text | `.txt`, `.text`, `.log` | Plain reading surface with find and highlights |
-| Code and data | `.js`, `.ts`, `.py`, `.rs`, `.go`, `.json`, `.yaml`, `.toml`, `.sql`, and more | Syntax-highlighted, read-only code view |
+| Markdown | `.md`, `.markdown`, `.mdx`, `.mkd`, `.mdown` | Reading view with outline, front matter, highlighted code, tables, task lists, alerts, footnotes, and math. Source view. |
+| Word | `.docx`, `.docm` | Reading mode in the theme, or Layout mode with pages, headers, and footers |
+| OpenDocument text | `.odt` | Reading view |
+| Rich text | `.rtf` | Text |
+| Presentations | `.pptx` | Slide text and speaker notes |
+| Spreadsheets | `.xlsx`, `.xlsm`, `.xlsb`, `.xls`, `.ods`, `.csv`, `.tsv` | Virtualized grid: sheet tabs, cell inspector, range copy, sort, filter, freeze, zoom, merged cells, hidden sheets |
+| PDF | `.pdf` | Fit width or page, zoom, find across all pages, links, outline, passwords |
+| E-books | `.epub` | Chapters in the reading theme with the book's table of contents |
+| Notebooks | `.ipynb` | Markdown, code, and outputs |
+| XML | `.xml`, `.xsd`, `.xsl`, `.xslt`, `.svg`, `.xaml`, `.csproj`, `.plist`, and more | Tree with namespaces, expand and collapse, errors with line numbers. SVG also as an image. |
+| HTML | `.html`, `.htm`, `.xhtml` | Reader mode in the theme, Original mode with the page's own styles (no scripts), or Source |
+| Images | `.png`, `.jpg`, `.gif`, `.webp`, `.bmp`, `.avif`, `.ico` | Fit, zoom, pan, backgrounds |
+| Text | `.txt`, `.log`, `.rst`, `.adoc`, `.org`, `.srt`, `.vtt`, and files without an extension | Line numbers, wrap, log levels and filter, encoding detection |
+| Code and data | `.js`, `.ts`, `.py`, `.rs`, `.go`, `.json`, `.jsonl`, `.yaml`, `.toml`, `.sql`, `.diff`, `.tex`, `.proto`, Dockerfile, and about 80 more | Syntax highlighting, JSON tree view, large-file mode |
 
-`.doc` (legacy binary Word) is not supported. `.xls` support depends on the
-calamine parser and is best-effort for very old workbooks.
+The complete list is `src/shared/formats.json`. Legacy `.doc` is not
+supported; Doc Viewer offers to open it with the default app. `.xls` support
+depends on the calamine parser and is best-effort for very old workbooks.
 
 ## Install
 
@@ -69,33 +76,65 @@ The installer is written under `src-tauri/target/release/bundle/nsis/`.
 
 ## Using Doc Viewer
 
-- **Open:** `Ctrl+O`, the File menu, drag and drop, or double-click a supported
-  file.
-- **Panes:** open multiple documents to tile them. Each pane keeps its own theme,
-  scroll position, zoom, and highlights.
-- **Outline:** `Ctrl+B` toggles the document outline. Headings, PDF bookmarks,
-  spreadsheet sheets, and XML structure are indexed.
-- **Find:** `Ctrl+F` searches the rendered document. `Enter` / `Shift+Enter`
-  move between matches.
-- **Highlights:** select text and choose a color from the selection menu, or use
-  the Highlights panel. Highlights are stored locally and re-anchored by quote
-  and context; they are never written into the source file.
-- **Themes:** the title-bar theme button switches the active pane. Preferences
-  sets the default theme and per-file-type themes. Custom themes can be exported
-  as a single CSS file and imported on another machine.
-- **Reading preferences:** font family, size, line height, letter spacing,
-  measure, paragraph spacing, justification, and hyphenation, stored per theme.
+- **Open:** `Ctrl+O`, the File menu, drag and drop, double-click a supported
+  file, or a link in another document. The start screen offers "Continue
+  reading" and "Reopen last session".
+- **Panes:** open several documents to tile them. Each pane keeps its own theme,
+  position, zoom, and highlights. `Ctrl+Tab` and `Ctrl+1`…`Ctrl+8` switch panes.
+- **View as:** formats with alternatives show a switch in the pane header, for
+  example Markdown Reading/Source or HTML Reader/Original/Source. `Ctrl+U`
+  toggles the source.
+- **Outline:** `Ctrl+B`. It follows your position and can be filtered.
+- **Find:** `Ctrl+F`, then `Enter`/`F3` and `Shift+Enter`/`Shift+F3`. Works in
+  every format, including every PDF page and every spreadsheet cell, with Match
+  case and Whole words.
+- **Go to:** `Ctrl+G` jumps to a PDF page or a line in text and code.
+- **Back and forward:** `Alt+Left` and `Alt+Right` return to where you were
+  before a jump.
+- **Highlights:** select text and pick a colour in the popover, or press
+  `Ctrl+Shift+H`. Add notes, change colours, and export them as Markdown from
+  the Highlights panel (`Ctrl+H`). Highlights are stored locally and re-anchored
+  by quote and context; they are never written into the source file.
+- **Reading settings:** the "Aa" button in the pane header: typeface, size, line
+  height, letter spacing, width, paragraph gap, and auto-scroll speed. Per theme,
+  or for all themes in Preferences.
+- **Themes:** the title-bar button changes the active pane's theme. The window
+  frame stays on the default theme unless you choose otherwise. The default can
+  follow Windows light and dark.
+- **Changed files:** a pill offers to reload a document that changed on disk, or
+  turn on automatic reloading in Preferences.
+- **Print:** `Ctrl+P` prints the active text document.
 - **Snapshots:** export settings, history, recent files, and custom themes as
   JSON or a ZIP bundle; import them on another installation.
 
-Keyboard shortcuts are listed in Help -> Keyboard Shortcuts (`F1`).
+All shortcuts are listed in Help → Keyboard Shortcuts (`F1`).
 
 ## Themes
 
-Built-in dark themes: Warm Ink, Midnight Slate, Obsidian Plum, Forest Quiet,
-Ember Noir, Ink & Bone, Ocean Deep, Graphite Rose, Solar Dusk, Terminal Sage.
+Built-in dark themes: Warm Ink, Midnight Slate (Blue Hour), Obsidian Plum
+(Plum Velvet), Forest Quiet (Moss Journal), Ember Noir (Ember Forge), Ink & Bone
+(Archive), Ocean Deep (Abyss Sonar), Graphite Rose (Rose Gallery), Solar Dusk
+(Lamplight), Terminal Sage (Phosphor), Tech Moca.
 
-Built-in light themes: Paper White, Cool Linen, Sepia Read, Mint Paper.
+Built-in light themes: Paper White (Press), Cool Linen (Drafting Table), Sepia
+Read (Folio), Mint Paper (Greenhouse), Tech Moca Light.
+
+The 13 non-exempt themes pair a stronger palette with a distinct reading
+experience: body face, size, leading, measure and UI chrome all vary. Warm Ink
+and the Moca pair keep their original design.
+
+The pane context menu offers seven typefaces: Theme default, Inter, Literata,
+JetBrains Mono, Newsreader, IBM Plex Sans, and Atkinson Hyperlegible. The choice
+is remembered per theme and changes only the reading face. Preferences exposes
+the same list. Newsreader and IBM Plex Sans are theme defaults for Archive and
+Abyss Sonar; Atkinson Hyperlegible is an accessibility-focused override.
+
+Tech Moca and Tech Moca Light are the first members of the **Moca branch**, a
+separate theme family that deliberately deviates from the standard Warm Ink
+lineage: graphite and greige neutrals, condensed UI chrome (Saira Condensed),
+tighter radii, and a warmer focus tone. The branch may grow with more themes;
+standard themes keep their existing look. Branch membership is recorded in the
+theme's optional `branch` metadata field and shown in Preferences.
 
 Warm Ink is the default shell and reading surface. Themes only change the
 reading surface and accent palette; the native window chrome follows the active
@@ -111,8 +150,9 @@ Doc Viewer is a Tauri 2 application:
   bytes, parses DOCX, spreadsheets, and XML, and persists app data atomically.
 - **React frontend** (`src/`): Zustand store, pane layout, viewers, theme engine,
   find/highlight anchoring, and dialogs.
-- **Tauri capabilities**: window control, file dialogs, opener, and window state
-  only. No shell, filesystem, HTTP, or process access.
+- **Tauri capabilities**: window control, taskbar progress, opener (URLs and
+  reveal in folder), and window state only. File dialogs run in Rust. No shell,
+  filesystem, HTTP, or process access from the webview.
 
 See `docs/architecture.md` for the data flow and security boundaries.
 
@@ -122,7 +162,12 @@ See `docs/architecture.md` for the data flow and security boundaries.
 - Documents are parsed locally. Nothing is uploaded.
 - HTML is sanitized; scripts, iframes, objects, and event handlers are removed.
 - Document reads are capped at 512 MB; IPC payloads at 256 MB; XML at 100,000
-  nodes; spreadsheets at 20,000 rows and 256 columns.
+  nodes and 512 levels; spreadsheets at 100,000 rows, 512 columns, and 4 million
+  cells. Large PDFs are read in ranges.
+- HTML is sanitized; document styles cannot draw outside their pane; Original
+  HTML mode runs in a frame without scripts.
+- Remote images are never fetched. Local images load only from the document's
+  own folder tree.
 - Settings, history, highlights, and themes live in the per-user application data
   directory, not next to your documents.
 - The uninstaller asks before deleting app data. Silent upgrades preserve it.
@@ -137,9 +182,9 @@ npm install
 npm run dev          # web UI only
 npm run tauri:dev    # desktop app
 npm run test         # unit tests
-npm run test:e2e     # Playwright smoke tests
+npm run test:e2e     # generated fixtures + Playwright regression tests
 npm run lint
-npm run verify       # secrets, licenses, lint, tests, build
+npm run verify       # secrets, licenses, version, lint, knip, tests, build
 npm run tauri:build  # Windows installer
 ```
 
@@ -149,16 +194,18 @@ via the file picker.
 
 ## License and attribution
 
-Doc Viewer is MIT licensed. Copyright (c) 2026 Day For Nite.
+Doc Viewer is MIT licensed. Copyright (c) 2026 Gustav Rlo.
 
 Third-party dependencies are limited to permissive licenses (MIT, Apache-2.0,
 BSD, ISC, OFL-1.1, MPL-2.0 for unmodified dependencies). The generated
 `THIRD_PARTY_NOTICES.md` lists every dependency, its license, and the bundled
 license text. The About dialog links to the same inventory.
 
-The Warm Ink visual language and the supplied style reference are Day For Nite
-design work. Fonts are licensed under the SIL Open Font License 1.1. See
-`docs/licensing.md` and `AGENTS.md` for the attribution policy.
+The Warm Ink visual language and the supplied style reference are Gustav Rlo
+design work. The Tech Moca branch is extracted from the UE58PLT Asset Browser
+Tester SOP, also Gustav Rlo design work. Fonts are licensed under the SIL
+Open Font License 1.1. See `docs/licensing.md` and `AGENTS.md` for the
+attribution policy.
 
 ## Contributing
 

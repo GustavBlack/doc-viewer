@@ -1,8 +1,8 @@
 [package]
 name = "doc-viewer"
-version = "0.1.0"
+version = "0.2.0"
 description = "A fast, beautiful, read-only document viewer for Windows"
-authors = ["Day For Nite"]
+authors = ["Gustav Rlo"]
 license = "MIT"
 edition = "2021"
 rust-version = "1.77.2"
@@ -29,12 +29,29 @@ zip = "4.2.0"
 sha2 = "0.10.9"
 hex = "0.4.3"
 encoding_rs = "0.8.35"
+chardetng = "0.1.17"
+dunce = "1.0.5"
 thiserror = "2.0.21"
 chrono = "0.4.45"
+
+[target.'cfg(windows)'.dependencies]
+windows = { version = "0.62", features = ["Win32_UI_Shell", "Win32_Foundation"] }
+
+[dev-dependencies]
+rust_xlsxwriter = "0.92"
 
 [profile.release]
 codegen-units = 1
 lto = true
 opt-level = "s"
-panic = "abort"
+panic = "unwind"
 strip = true
+
+[profile.release.package.calamine]
+opt-level = 3
+
+[profile.release.package.quick-xml]
+opt-level = 3
+
+[profile.release.package.zip]
+opt-level = 3

@@ -6,7 +6,9 @@ import {
   clearMarks,
   createHighlightFromRange,
   findText,
-  removeHighlightMarks,
+  pointOffset,
+  rangeForOffsets,
+  searchOffsets,
   resolveQuote,
   wrapTextRange,
 } from './anchors';
@@ -94,14 +96,14 @@ describe('applyHighlights', () => {
       highlight({ id: 'hl-2', quote: 'not present anywhere', createdAt: 2 }),
     ]);
 
-    expect(result).toEqual({ applied: 1, orphaned: 1 });
+    expect(result).toEqual({ applied: 1, orphanedIds: ['hl-2'] });
     const mark = root.querySelector<HTMLElement>('mark.dv-hl');
     expect(mark?.textContent).toBe('world');
     expect(mark?.dataset.hlId).toBe('hl-1');
     expect(mark?.dataset.hlColor).toBe('amber');
   });
 
-  it('skips overlapping highlights', () => {
+  it('reports overlapping highlights as unplaced in mark mode', () => {
     document.body.innerHTML = '<p>Hello world.</p>';
     const root = document.querySelector('p')!;
     const result = applyHighlights(root, [
@@ -110,6 +112,7 @@ describe('applyHighlights', () => {
     ]);
 
     expect(result.applied).toBe(1);
+    expect(result.orphanedIds).toEqual(['hl-2']);
     expect(root.querySelectorAll('mark.dv-hl')).toHaveLength(1);
   });
 
@@ -123,18 +126,6 @@ describe('applyHighlights', () => {
     expect(root.textContent).toBe('Hello world.');
   });
 
-  it('removes a single highlight by id', () => {
-    document.body.innerHTML = '<p>Hello world and world.</p>';
-    const root = document.querySelector('p')!;
-    applyHighlights(root, [
-      highlight({ id: 'hl-1' }),
-      highlight({ id: 'hl-2', quote: 'world.', prefix: 'and ', createdAt: 2 }),
-    ]);
-    removeHighlightMarks(root, 'hl-1');
-
-    expect(root.querySelectorAll('mark.dv-hl[data-hl-id="hl-1"]')).toHaveLength(0);
-    expect(root.textContent).toBe('Hello world and world.');
-  });
 });
 
 describe('createHighlightFromRange', () => {
@@ -195,11 +186,27 @@ describe('findText', () => {
     expect(root.textContent).toBe('one two one two one');
   });
 
-  it('returns zero matches for short or empty queries', () => {
-    document.body.innerHTML = '<p>one two</p>';
+  it('returns zero matches for empty queries and allows single characters', () => {
+    document.body.innerHTML = '<p>one two 漢</p>';
     const root = document.querySelector('p')!;
     expect(findText(root, '').count).toBe(0);
-    expect(findText(root, 'o').count).toBe(0);
+    const single = findText(root, '漢');
+    expect(single.count).toBe(1);
+    single.clear();
+  });
+
+  it('supports case-sensitive and whole-word options', () => {
+    expect(searchOffsets('Cat cat concat', 'cat')).toHaveLength(3);
+    expect(searchOffsets('Cat cat concat', 'cat', { caseSensitive: true })).toHaveLength(2);
+    expect(searchOffsets('Cat cat concat', 'cat', { wholeWord: true })).toHaveLength(2);
+  });
+
+  it('does not cap the number of matches', () => {
+    document.body.innerHTML = `<p>${'word '.repeat(800)}</p>`;
+    const root = document.querySelector('p')!;
+    const controller = findText(root, 'word');
+    expect(controller.count).toBe(800);
+    controller.clear();
   });
 
   it('handles multi-word queries with flexible whitespace', () => {
@@ -208,5 +215,31 @@ describe('findText', () => {
     const controller = findText(root, 'alpha beta');
     expect(controller.count).toBe(2);
     controller.clear();
+  });
+});
+
+describe('offset helpers', () => {
+  it('maps offsets to ranges across chunk boundaries', () => {
+    document.body.innerHTML = '<p>Hello <b>world</b> again</p>';
+    const root = document.querySelector('p')!;
+    const index = buildTextIndex(root);
+    const range = rangeForOffsets(index, 6, 11)!;
+    expect(range.toString()).toBe('world');
+    expect(range.startContainer.textContent).toBe('world');
+  });
+
+  it('computes offsets for element boundary points', () => {
+    document.body.innerHTML = '<p>Hello <b>world</b> again</p>';
+    const root = document.querySelector('p')!;
+    const index = buildTextIndex(root);
+    const bold = root.querySelector('b')!;
+    expect(pointOffset(index, root, 1)).toBe(6);
+    expect(pointOffset(index, bold.firstChild!, 2)).toBe(8);
+  });
+
+  it('skips KaTeX MathML text', () => {
+    document.body.innerHTML = '<p>A <span class="katex-mathml">x</span><span>x</span> B</p>';
+    const root = document.querySelector('p')!;
+    expect(buildTextIndex(root).text).toBe('A x B');
   });
 });

@@ -7,60 +7,56 @@ import {
   FolderOpen,
   GearSix,
   Palette,
+  Sliders,
   Trash,
   UploadSimple,
-  X,
-} from '@phosphor-icons/react';
-import { useEffect, useState } from 'react';
+} from './ui/icons';
+import { useEffect, useState, type KeyboardEvent } from 'react';
 
-import { DEFAULT_READING_PREFS, KIND_LABELS } from '../lib/defaults';
-import { formatBytes } from '../lib/files';
-import { effectivePrefs } from '../lib/prefs';
+import { AUTO_SCROLL_SPEEDS, DEFAULT_READING_PREFS, FONT_CHOICES, KIND_LABELS } from '../lib/defaults';
+import { extensionsForKind, KIND_ORDER } from '../lib/formats';
 import * as platform from '../lib/platform';
+import { effectivePrefs } from '../lib/prefs';
 import { findTheme, resolveReadingVars } from '../lib/themes';
-import type { DocKind, FontChoice, ThemeDef } from '../lib/types';
-import { clamp } from '../lib/utils';
-import {
-  selectActivePane,
-  selectThemeForPane,
-  useAppStore,
-} from '../store/appStore';
+import type {
+  AppearanceMode,
+  AutoScrollSpeed,
+  FontChoice,
+  ReadingPrefs,
+  ShellThemeMode,
+  ThemeDef,
+  UiDensity,
+} from '../lib/types';
+import { clamp, formatBytes } from '../lib/utils';
+import { selectActivePane, selectThemeForPane, useAppStore } from '../store/appStore';
 import { ThemeSwatches } from './ui/FileIcon';
+import Modal from './ui/Modal';
 import Select from './ui/Select';
 import Slider from './ui/Slider';
 import Toggle from './ui/Toggle';
 
-type Tab = 'reading' | 'themes' | 'file-types' | 'data';
+type Tab = 'general' | 'reading' | 'themes' | 'file-types' | 'data';
 
 const TABS: { id: Tab; label: string; icon: typeof BookOpen }[] = [
+  { id: 'general', label: 'General', icon: Sliders },
   { id: 'reading', label: 'Reading', icon: BookOpen },
   { id: 'themes', label: 'Themes', icon: Palette },
   { id: 'file-types', label: 'File Types', icon: FileText },
   { id: 'data', label: 'Data', icon: GearSix },
 ];
 
-const FONT_OPTIONS: { value: FontChoice; label: string }[] = [
-  { value: 'theme', label: 'Theme default' },
-  { value: 'sans', label: 'Sans serif' },
-  { value: 'serif', label: 'Serif' },
-  { value: 'mono', label: 'Monospace' },
-];
+const SCOPE_ALL = '__all__';
 
-const GROUP_EXTENSIONS: Record<string, string> = {
-  markdown: 'MD · MARKDOWN · MDX',
-  docx: 'DOCX',
-  spreadsheet: 'XLSX · XLS · ODS · CSV · TSV',
-  pdf: 'PDF',
-  html: 'HTML · HTM',
-  xml: 'XML · XSD · XSL · SVG',
-  text: 'TXT · LOG',
-  code: 'JS · TS · PY · RS · GO · JSON · YAML · and more',
-};
+function capital(value: string): string {
+  return value.charAt(0).toUpperCase() + value.slice(1);
+}
 
-const GROUPS = Object.keys(GROUP_EXTENSIONS);
+function extensionSummary(kind: (typeof KIND_ORDER)[number]): string {
+  const list = extensionsForKind(kind).map((ext) => ext.toUpperCase());
+  return list.length > 8 ? `${list.slice(0, 8).join(' · ')} · and more` : list.join(' · ');
+}
 
 export default function PreferencesDialog() {
-  const dialog = useAppStore((state) => state.dialog);
   const dialogTab = useAppStore((state) => state.dialogTab);
   const themes = useAppStore((state) => state.themes);
   const settings = useAppStore((state) => state.settings);
@@ -68,82 +64,190 @@ export default function PreferencesDialog() {
   const themeWarnings = useAppStore((state) => state.themeWarnings);
   const activePane = useAppStore(selectActivePane);
 
-  const [editThemeId, setEditThemeId] = useState(settings.defaultThemeId);
-  const [selectedThemeId, setSelectedThemeId] = useState(settings.defaultThemeId);
+  const initialTheme = activePane ? selectThemeForPane(useAppStore.getState(), activePane).meta.id : settings.defaultThemeId;
+  const [editThemeId, setEditThemeId] = useState(initialTheme);
+  const [selectedThemeId, setSelectedThemeId] = useState(initialTheme);
   const [clearArmed, setClearArmed] = useState(false);
 
-  const open = dialog === 'preferences';
-  const tab = (dialogTab as Tab | null) ?? 'reading';
+  const tab: Tab = (TABS.some((item) => item.id === dialogTab) ? dialogTab : 'reading') as Tab;
+  const setTab = (next: Tab) => useAppStore.getState().openDialog('preferences', next);
 
   useEffect(() => {
-    if (!open) return;
-    const activeTheme = activePane ? selectThemeForPane(useAppStore.getState(), activePane) : null;
-    const initial = activeTheme?.meta.id ?? settings.defaultThemeId;
-    setEditThemeId(initial);
-    setSelectedThemeId(initial);
-    setClearArmed(false);
-  }, [open, activePane?.id, settings.defaultThemeId]);
+    if (tab === 'data') void useAppStore.getState().refreshStorage();
+  }, [tab]);
 
-  useEffect(() => {
-    if (!open) return;
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') useAppStore.getState().closeDialog();
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [open]);
-
-  useEffect(() => {
-    if (open && tab === 'data') {
-      void useAppStore.getState().refreshStorage();
-    }
-  }, [open, tab]);
-
-  if (!open) return null;
-
-  const close = () => useAppStore.getState().closeDialog();
-  const theme = findTheme(themes, editThemeId);
-  const prefs = effectivePrefs(theme, settings.prefsByTheme[theme.meta.id]);
+  const store = useAppStore.getState;
+  const close = () => store().closeDialog();
+  const editingAll = editThemeId === SCOPE_ALL;
+  const theme = findTheme(themes, editingAll ? settings.defaultThemeId : editThemeId);
+  const prefs = effectivePrefs(
+    theme,
+    editingAll ? undefined : settings.prefsByTheme[theme.meta.id],
+    settings.globalPrefs,
+  );
   const selectedTheme = findTheme(themes, selectedThemeId);
   const themeOptions = themes.map((item) => ({ value: item.meta.id, label: item.meta.name }));
 
+  const changePrefs = (patch: Partial<ReadingPrefs>) => {
+    if (editingAll) store().setGlobalPrefs(patch);
+    else store().setPrefs(theme.meta.id, patch);
+  };
+
   const exportTheme = (target: ThemeDef) => {
     void platform
-      .saveTextFile(`${target.meta.id}.css`, target.rawCss, [
-        { name: 'Doc Viewer theme', extensions: ['css'] },
-      ])
+      .exportText('theme', `${target.meta.id}.css`, target.rawCss)
       .then((path) => {
-        if (path) useAppStore.getState().toast(`Exported ${target.meta.name}.`, 'success');
+        if (path) store().toast(`Exported ${target.meta.name}.`, 'success');
       })
-      .catch((error: unknown) => {
-        useAppStore.getState().toast((error as Error).message, 'error');
-      });
+      .catch((error: unknown) => store().toast((error as Error).message ?? String(error), 'error'));
   };
 
   const importTheme = () => {
     void platform
-      .pickTextImportFile()
-      .then((file) => {
-        if (file) return useAppStore.getState().importTheme(file.contents);
-        return undefined;
-      })
-      .catch((error: unknown) => {
-        useAppStore.getState().toast((error as Error).message, 'error');
-      });
+      .importText('theme')
+      .then((file) => (file ? store().importTheme(file.contents) : undefined))
+      .catch((error: unknown) => store().toast((error as Error).message ?? String(error), 'error'));
   };
 
-  const renderReading = () => (
+  const onTabKey = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+    event.preventDefault();
+    const index = TABS.findIndex((item) => item.id === tab);
+    const next = TABS[(index + (event.key === 'ArrowRight' ? 1 : -1) + TABS.length) % TABS.length];
+    setTab(next.id);
+    document.getElementById(`prefs-tab-${next.id}`)?.focus();
+  };
+
+  const renderGeneral = () => (
     <div className="prefs-pane">
       <section className="prefs-section">
         <div className="prefs-section-head">
+          <h2>Window and appearance</h2>
+          <p>How the window frame looks and which theme new documents start in.</p>
+        </div>
+        <div className="prefs-grid">
+          <Select
+            label="Interface size"
+            value={settings.uiDensity}
+            options={[
+              { value: 'compact', label: 'Compact' },
+              { value: 'standard', label: 'Standard' },
+              { value: 'large', label: 'Large' },
+            ]}
+            onChange={(value) => store().setSettings({ uiDensity: value as UiDensity })}
+          />
+          <Select
+            label="Window frame theme"
+            value={settings.shellTheme}
+            options={[
+              { value: 'default', label: 'Default theme' },
+              { value: 'active-document', label: 'Follow the active document' },
+            ]}
+            onChange={(value) => store().setSettings({ shellTheme: value as ShellThemeMode })}
+          />
+          <Select
+            label="Default theme"
+            value={settings.appearanceMode}
+            options={[
+              { value: 'manual', label: 'One theme' },
+              { value: 'system', label: 'Follow Windows light and dark' },
+            ]}
+            onChange={(value) => store().setSettings({ appearanceMode: value as AppearanceMode })}
+          />
+          {settings.appearanceMode === 'manual' ? (
+            <Select label="Theme" value={settings.defaultThemeId} options={themeOptions} onChange={(value) => store().setDefaultTheme(value)} />
+          ) : (
+            <>
+              <Select
+                label="Light theme"
+                value={settings.lightThemeId}
+                options={themes.filter((item) => item.meta.appearance === 'light').map((item) => ({ value: item.meta.id, label: item.meta.name }))}
+                onChange={(value) => store().setSettings({ lightThemeId: value })}
+              />
+              <Select
+                label="Dark theme"
+                value={settings.darkThemeId}
+                options={themes.filter((item) => item.meta.appearance === 'dark').map((item) => ({ value: item.meta.id, label: item.meta.name }))}
+                onChange={(value) => store().setSettings({ darkThemeId: value })}
+              />
+            </>
+          )}
+        </div>
+      </section>
+
+      <section className="prefs-section">
+        <div className="prefs-section-head">
+          <h2>Behavior</h2>
+          <p>Small choices about how Doc Viewer feels while you read.</p>
+        </div>
+        <div className="prefs-toggles">
+          <Toggle
+            label="Gentle smooth scrolling"
+            description="Ease the mouse wheel. Touchpads keep their own smooth scrolling."
+            checked={settings.smoothScroll}
+            onChange={(checked) => store().setSettings({ smoothScroll: checked })}
+          />
+          <Toggle
+            label="Interface animations"
+            description="Transitions in menus, panels, and dialogs, and the glide of outline jumps."
+            checked={settings.animations}
+            onChange={(checked) => store().setSettings({ animations: checked })}
+          />
+          <Toggle
+            label="Show the status bar"
+            description="Words, pages, encoding, theme, and zoom at the bottom of each pane."
+            checked={settings.showStatusBar}
+            onChange={(checked) => store().setSettings({ showStatusBar: checked })}
+          />
+          <Toggle
+            label="Reload changed documents automatically"
+            description="When a file changes on disk, reload it and keep your place. Logs follow new lines."
+            checked={settings.autoReload}
+            onChange={(checked) => store().setSettings({ autoReload: checked })}
+          />
+        </div>
+        <div className="prefs-grid">
+          <Select
+            label="Auto-scrolling speed (longest jump)"
+            value={settings.autoScrollSpeed}
+            options={AUTO_SCROLL_SPEEDS.map((speed) => ({ value: speed, label: capital(speed) }))}
+            onChange={(value) => store().setSettings({ autoScrollSpeed: value as AutoScrollSpeed })}
+          />
+          <Slider
+            label="Recent documents remembered"
+            value={settings.recentLimit}
+            min={5}
+            max={50}
+            step={1}
+            format={(value) => `${Math.round(value)} files`}
+            onChange={(value) => store().setSettings({ recentLimit: clamp(value, 5, 50) })}
+          />
+          <Slider
+            label="Outline width"
+            value={settings.outlineWidth}
+            min={180}
+            max={400}
+            step={10}
+            format={(value) => `${Math.round(value)} px`}
+            onChange={(value) => store().setSettings({ outlineWidth: clamp(value, 180, 400) })}
+          />
+        </div>
+      </section>
+    </div>
+  );
+
+  const renderReading = () => (
+    <div className="prefs-pane prefs-pane-reading">
+      <section className="prefs-section">
+        <div className="prefs-section-head">
           <h2>Reading surface</h2>
-          <p>Adjust the type for the selected theme. Each theme remembers its own settings.</p>
+          <p>Each theme remembers its own settings. Choose “All themes” to set values every theme shares.</p>
         </div>
 
         <Select
-          label="Theme to adjust"
-          value={theme.meta.id}
-          options={themeOptions}
+          label="Settings for"
+          value={editThemeId}
+          options={[{ value: SCOPE_ALL, label: 'All themes' }, ...themeOptions]}
           onChange={setEditThemeId}
         />
 
@@ -151,118 +255,60 @@ export default function PreferencesDialog() {
           <Select
             label="Typeface"
             value={prefs.fontFamily}
-            options={FONT_OPTIONS}
-            onChange={(value) =>
-              useAppStore.getState().setPrefs(theme.meta.id, {
-                fontFamily: value as FontChoice,
-              })
-            }
+            options={FONT_CHOICES}
+            onChange={(value) => changePrefs({ fontFamily: value as FontChoice })}
           />
-          <Slider
-            label="Text size"
-            value={prefs.fontScale}
-            min={0.8}
-            max={1.8}
-            step={0.01}
-            format={(value) => `${Math.round(value * 100)}%`}
-            onChange={(value) =>
-              useAppStore.getState().setPrefs(theme.meta.id, { fontScale: value })
-            }
-          />
-          <Slider
-            label="Line height"
-            value={prefs.lineHeight}
-            min={1.3}
-            max={2.2}
-            step={0.01}
-            format={(value) => value.toFixed(2)}
-            onChange={(value) =>
-              useAppStore.getState().setPrefs(theme.meta.id, { lineHeight: value })
-            }
-          />
-          <Slider
-            label="Letter spacing"
-            value={prefs.letterSpacing}
-            min={-0.02}
-            max={0.08}
-            step={0.005}
-            format={(value) => `${value.toFixed(3)} em`}
-            onChange={(value) =>
-              useAppStore.getState().setPrefs(theme.meta.id, { letterSpacing: value })
-            }
-          />
-          <Slider
-            label="Reading width"
-            value={prefs.measure}
-            min={40}
-            max={100}
-            step={1}
-            format={(value) => `${value} characters`}
-            onChange={(value) =>
-              useAppStore.getState().setPrefs(theme.meta.id, { measure: value })
-            }
-          />
-          <Slider
-            label="Paragraph spacing"
-            value={prefs.paragraphSpacing}
-            min={0}
-            max={2}
-            step={0.05}
-            format={(value) => `${value.toFixed(2)} em`}
-            onChange={(value) =>
-              useAppStore.getState().setPrefs(theme.meta.id, { paragraphSpacing: value })
-            }
-          />
+          <Slider label="Text size" value={prefs.fontScale} min={0.8} max={1.8} step={0.01} format={(value) => `${Math.round(value * 100)}%`} onChange={(value) => changePrefs({ fontScale: value })} />
+          <Slider label="Line height" value={prefs.lineHeight} min={1.3} max={2.2} step={0.01} format={(value) => value.toFixed(2)} onChange={(value) => changePrefs({ lineHeight: value })} />
+          <Slider label="Letter spacing" value={prefs.letterSpacing} min={-0.02} max={0.08} step={0.005} format={(value) => `${value.toFixed(3)} em`} onChange={(value) => changePrefs({ letterSpacing: value })} />
+          <Slider label="Reading width" value={prefs.measure} min={40} max={100} step={1} format={(value) => `${value} characters`} onChange={(value) => changePrefs({ measure: value })} />
+          <Slider label="Paragraph spacing" value={prefs.paragraphSpacing} min={0} max={2} step={0.05} format={(value) => `${value.toFixed(2)} em`} onChange={(value) => changePrefs({ paragraphSpacing: value })} />
         </div>
 
         <div className="prefs-toggles">
-          <Toggle
-            label="Justify text"
-            description="Align both edges of the reading column."
-            checked={prefs.justify}
-            onChange={(checked) =>
-              useAppStore.getState().setPrefs(theme.meta.id, { justify: checked })
-            }
-          />
+          <Toggle label="Justify text" description="Align both edges of the reading column." checked={prefs.justify} onChange={(checked) => changePrefs({ justify: checked })} />
           <Toggle
             label="Hyphenate long words"
-            description="Soften ragged edges on narrow panes."
+            description="Used when the document declares its language."
             checked={prefs.hyphenate}
-            onChange={(checked) =>
-              useAppStore.getState().setPrefs(theme.meta.id, { hyphenate: checked })
-            }
+            onChange={(checked) => changePrefs({ hyphenate: checked })}
           />
         </div>
 
         <div className="prefs-inline-actions">
-          <button
-            type="button"
-            className="button"
-            onClick={() => useAppStore.getState().resetPrefs(theme.meta.id)}
-          >
-            <ArrowClockwise size={14} />
-            Reset {theme.meta.name}
-          </button>
+          {editingAll ? (
+            <button type="button" className="button" onClick={() => store().setSettings({ globalPrefs: {} })}>
+              <ArrowClockwise size={14} />
+              Clear shared settings
+            </button>
+          ) : (
+            <>
+              <button type="button" className="button" onClick={() => store().resetPrefs(theme.meta.id)}>
+                <ArrowClockwise size={14} />
+                Reset {theme.meta.name}
+              </button>
+              <button type="button" className="button" onClick={() => store().applyPrefsToAllThemes(theme.meta.id)}>
+                <Check size={14} />
+                Apply to all themes
+              </button>
+            </>
+          )}
           <span className="prefs-hint">
-            Defaults: {Math.round(DEFAULT_READING_PREFS.fontScale * 100)}% ·{' '}
-            {DEFAULT_READING_PREFS.lineHeight} line height
+            Defaults: {Math.round(DEFAULT_READING_PREFS.fontScale * 100)}% · {DEFAULT_READING_PREFS.lineHeight} line height
           </span>
         </div>
       </section>
 
       <section className="prefs-preview-wrap">
-        <div className="prefs-preview-label">Live preview</div>
+        <div className="prefs-preview-label">Live preview · {theme.meta.name}</div>
         <div className="prefs-preview" style={resolveReadingVars(theme, prefs)}>
           <p className="prefs-preview-kicker">A reading room</p>
           <h3>The quiet art of reading</h3>
           <p>
-            A good reader disappears. The page should feel like paper, the type
-            should feel familiar, and the light should be kind to your eyes.
+            A good reader disappears. The page should feel like paper, the type should feel familiar, and the light
+            should be kind to your eyes.
           </p>
-          <p>
-            This preview uses the exact same theme variables as the document
-            viewer, so what you see here is what you will read.
-          </p>
+          <p>This preview uses the same theme variables as the document viewer, so what you see here is what you will read.</p>
           <blockquote>“Reading is a conversation. All books talk.”</blockquote>
         </div>
       </section>
@@ -274,10 +320,7 @@ export default function PreferencesDialog() {
       <section className="prefs-section">
         <div className="prefs-section-head">
           <h2>Themes</h2>
-          <p>
-            Built-in themes cover warm darks, cool darks, and calm light papers.
-            Custom themes are plain CSS and can be shared with a colleague.
-          </p>
+          <p>Built-in themes cover warm darks, cool darks, and calm light papers. Custom themes are plain CSS and can be shared with a colleague.</p>
         </div>
 
         <div className="theme-manager-grid">
@@ -286,34 +329,20 @@ export default function PreferencesDialog() {
               type="button"
               key={item.meta.id}
               className={`theme-manager-card ${selectedThemeId === item.meta.id ? 'is-selected' : ''}`}
+              aria-pressed={selectedThemeId === item.meta.id}
               onClick={() => setSelectedThemeId(item.meta.id)}
             >
-              <span
-                className="theme-manager-preview"
-                style={{ background: item.vars['--dv-bg'], borderColor: item.vars['--dv-border'] }}
-              >
-                <span
-                  className="theme-manager-line theme-manager-line-title"
-                  style={{ background: item.vars['--dv-text'] }}
-                />
-                <span
-                  className="theme-manager-line"
-                  style={{ background: item.vars['--dv-text-secondary'] }}
-                />
-                <span
-                  className="theme-manager-line theme-manager-line-short"
-                  style={{ background: item.vars['--dv-text-tertiary'] }}
-                />
-                <span
-                  className="theme-manager-accent"
-                  style={{ background: item.vars['--dv-accent'] }}
-                />
+              <span className="theme-manager-preview" style={{ background: item.vars['--dv-bg'], borderColor: item.vars['--dv-border'] }}>
+                <span className="theme-manager-line theme-manager-line-title" style={{ background: item.vars['--dv-text'] }} />
+                <span className="theme-manager-line" style={{ background: item.vars['--dv-text-secondary'] }} />
+                <span className="theme-manager-line theme-manager-line-short" style={{ background: item.vars['--dv-text-tertiary'] }} />
+                <span className="theme-manager-accent" style={{ background: item.vars['--dv-accent'] }} />
               </span>
               <span className="theme-manager-meta">
                 <span className="theme-manager-name">{item.meta.name}</span>
                 <span className="theme-manager-sub">
-                  {item.meta.appearance === 'dark' ? 'Dark' : 'Light'} ·{' '}
-                  {item.meta.builtin ? 'Built-in' : 'Custom'}
+                  {item.meta.appearance === 'dark' ? 'Dark' : 'Light'} · {item.meta.builtin ? 'Built-in' : 'Custom'}
+                  {item.meta.branch ? ` · ${capital(item.meta.branch)} branch` : ''}
                 </span>
                 <ThemeSwatches theme={item} size={8} />
               </span>
@@ -332,24 +361,13 @@ export default function PreferencesDialog() {
             type="button"
             className="button button-primary"
             onClick={() => {
-              useAppStore.getState().setDefaultTheme(selectedTheme.meta.id);
-              if (activePane) {
-                useAppStore.getState().setPaneTheme(activePane.id, selectedTheme.meta.id);
-              }
-              useAppStore.getState().toast(`${selectedTheme.meta.name} is now the default.`, 'success');
+              store().setDefaultTheme(selectedTheme.meta.id);
+              store().toast(`${selectedTheme.meta.name} is now the default.`, 'success');
             }}
           >
             Use as default
           </button>
-          <button
-            type="button"
-            className="button"
-            disabled={!activePane}
-            onClick={() => {
-              if (!activePane) return;
-              useAppStore.getState().setPaneTheme(activePane.id, selectedTheme.meta.id);
-            }}
-          >
+          <button type="button" className="button" disabled={!activePane} onClick={() => activePane && store().setPaneTheme(activePane.id, selectedTheme.meta.id)}>
             Apply to open document
           </button>
           <button type="button" className="button" onClick={() => exportTheme(selectedTheme)}>
@@ -365,7 +383,7 @@ export default function PreferencesDialog() {
               type="button"
               className="button button-danger"
               onClick={() => {
-                void useAppStore.getState().deleteTheme(selectedTheme.meta.id);
+                void store().deleteTheme(selectedTheme.meta.id);
                 setSelectedThemeId(settings.defaultThemeId);
               }}
             >
@@ -391,35 +409,43 @@ export default function PreferencesDialog() {
     <div className="prefs-pane">
       <section className="prefs-section">
         <div className="prefs-section-head">
-          <h2>File type defaults</h2>
-          <p>
-            Give each kind of document its own opening theme. A spreadsheet can
-            feel different from a novel without changing the default reading room.
-          </p>
+          <h2>File type themes</h2>
+          <p>Every format opens in the default theme unless you give it its own. A spreadsheet can feel different from a novel without changing the default reading room.</p>
         </div>
 
         <div className="filetype-list">
-          {GROUPS.map((group) => (
+          {KIND_ORDER.map((group) => (
             <div className="filetype-row" key={group}>
               <div className="filetype-copy">
-                <strong>{KIND_LABELS[group as DocKind] ?? group}</strong>
-                <span>{GROUP_EXTENSIONS[group]}</span>
+                <strong>{KIND_LABELS[group]}</strong>
+                <span>{extensionSummary(group)}</span>
               </div>
               <Select
-                value={settings.extensionThemes[group] ?? settings.defaultThemeId}
-                options={themeOptions}
-                onChange={(value) => useAppStore.getState().setExtensionTheme(group, value)}
+                value={settings.extensionThemes[group] ?? ''}
+                options={[{ value: '', label: 'Default theme' }, ...themeOptions]}
+                onChange={(value) => store().setExtensionTheme(group, value || null)}
               />
             </div>
           ))}
         </div>
 
+        <div className="prefs-inline-actions">
+          <button type="button" className="button" onClick={() => store().applySuggestedPairings()}>
+            <Palette size={14} />
+            Use suggested pairings
+          </button>
+          <button type="button" className="button" onClick={() => store().setSettings({ extensionThemes: {} })}>
+            <ArrowClockwise size={14} />
+            Use the default theme for all
+          </button>
+        </div>
+
         <div className="prefs-toggles">
           <Toggle
             label="Remember a theme per file type"
-            description="New documents start in the theme assigned to their format."
+            description="When you change a document's theme, new files of that type use it too."
             checked={settings.rememberThemePerType}
-            onChange={(checked) => useAppStore.getState().setSettings({ rememberThemePerType: checked })}
+            onChange={(checked) => store().setSettings({ rememberThemePerType: checked })}
           />
         </div>
       </section>
@@ -430,72 +456,14 @@ export default function PreferencesDialog() {
     <div className="prefs-pane">
       <section className="prefs-section">
         <div className="prefs-section-head">
-          <h2>Behavior</h2>
-          <p>Small choices about how Doc Viewer feels while you read.</p>
-        </div>
-
-        <div className="prefs-toggles">
-          <Toggle
-            label="Restore the last session"
-            description="Reopen the documents and reading positions from your last visit."
-            checked={settings.restoreSession}
-            onChange={(checked) => useAppStore.getState().setSettings({ restoreSession: checked })}
-          />
-          <Toggle
-            label="Gentle smooth scrolling"
-            description="Ease the wheel for a calmer reading motion."
-            checked={settings.smoothScroll}
-            onChange={(checked) => useAppStore.getState().setSettings({ smoothScroll: checked })}
-          />
-          <Toggle
-            label="Interface animations"
-            description="Allow small transitions in panels and dialogs."
-            checked={settings.animations}
-            onChange={(checked) => useAppStore.getState().setSettings({ animations: checked })}
-          />
-          <Toggle
-            label="Show the status bar"
-            description="Words, pages, theme, and zoom at the bottom of each pane."
-            checked={settings.showStatusBar}
-            onChange={(checked) => useAppStore.getState().setSettings({ showStatusBar: checked })}
-          />
-        </div>
-
-        <div className="prefs-grid">
-          <Slider
-            label="Recent documents remembered"
-            value={settings.recentLimit}
-            min={5}
-            max={50}
-            step={1}
-            format={(value) => `${Math.round(value)} files`}
-            onChange={(value) => useAppStore.getState().setSettings({ recentLimit: clamp(value, 5, 50) })}
-          />
-          <Slider
-            label="Outline width"
-            value={settings.outlineWidth}
-            min={180}
-            max={400}
-            step={10}
-            format={(value) => `${Math.round(value)} px`}
-            onChange={(value) => useAppStore.getState().setSettings({ outlineWidth: clamp(value, 180, 400) })}
-          />
-        </div>
-      </section>
-
-      <section className="prefs-section">
-        <div className="prefs-section-head">
           <h2>Your data</h2>
-          <p>
-            Settings, reading positions, and highlights live in a local folder on
-            this computer. Nothing is uploaded.
-          </p>
+          <p>Settings, reading positions, and highlights live in a local folder on this computer. Nothing is uploaded.</p>
         </div>
 
         <div className="storage-card">
           <div className="storage-row">
             <span>Data folder</span>
-            <code>{storage?.data_dir ?? 'Loading…'}</code>
+            <code title={storage?.data_dir}>{storage?.data_dir ?? 'Loading…'}</code>
           </div>
           <div className="storage-row">
             <span>Remembered documents</span>
@@ -510,21 +478,15 @@ export default function PreferencesDialog() {
             <strong>{formatBytes(storage?.bytes ?? 0)}</strong>
           </div>
           <div className="storage-actions">
-            <button
-              type="button"
-              className="button"
-              onClick={() => void useAppStore.getState().refreshStorage()}
-            >
+            <button type="button" className="button" onClick={() => void store().refreshStorage()}>
               <ArrowClockwise size={14} />
               Refresh
             </button>
             <button
               type="button"
               className="button"
-              disabled={!storage?.data_dir || !platform.IS_TAURI}
-              onClick={() => {
-                if (storage?.data_dir) void platform.openFolder(storage.data_dir);
-              }}
+              disabled={!platform.IS_TAURI}
+              onClick={() => void platform.openDataFolder().catch((error: unknown) => store().toast(String(error), 'error'))}
             >
               <FolderOpen size={14} />
               Open folder
@@ -536,37 +498,29 @@ export default function PreferencesDialog() {
       <section className="prefs-section">
         <div className="prefs-section-head">
           <h2>Snapshots</h2>
-          <p>
-            Move your reading room to another computer. A snapshot carries your
-            settings, themes, recent files, and highlights. It never includes the
-            documents themselves.
-          </p>
+          <p>Move your reading room to another computer. A snapshot carries your settings, themes, recent files, and highlights. It never includes the documents themselves.</p>
         </div>
 
         <div className="snapshot-actions">
-          <button
-            type="button"
-            className="button"
-            onClick={() => void useAppStore.getState().exportSnapshot('json')}
-          >
+          <button type="button" className="button" onClick={() => void store().exportSnapshot('json')}>
             <DownloadSimple size={14} />
             Export snapshot
           </button>
-          <button
-            type="button"
-            className="button"
-            onClick={() => void useAppStore.getState().exportSnapshot('zip')}
-          >
+          <button type="button" className="button" onClick={() => void store().exportSnapshot('zip')}>
             <DownloadSimple size={14} />
             Export bundle
           </button>
           <button
             type="button"
             className="button"
-            onClick={() => void useAppStore.getState().importSnapshot()}
+            onClick={() => void store().importSnapshot().catch((error: unknown) => store().toast((error as Error).message, 'error'))}
           >
             <UploadSimple size={14} />
             Import snapshot
+          </button>
+          <button type="button" className="button" onClick={() => store().clearRecent()}>
+            <Trash size={14} />
+            Clear recent list
           </button>
           <button
             type="button"
@@ -576,7 +530,7 @@ export default function PreferencesDialog() {
                 setClearArmed(true);
                 return;
               }
-              void useAppStore.getState().clearHistory();
+              void store().clearHistory();
               setClearArmed(false);
             }}
           >
@@ -589,47 +543,37 @@ export default function PreferencesDialog() {
   );
 
   return (
-    <div
-      className="modal-backdrop"
-      onMouseDown={(event) => {
-        if (event.target === event.currentTarget) close();
-      }}
-    >
-      <div className="modal preferences-modal" role="dialog" aria-modal="true" aria-label="Preferences">
-        <header className="modal-head">
-          <div>
-            <span className="modal-kicker">Doc Viewer</span>
-            <h1>Preferences</h1>
-          </div>
-          <button type="button" className="icon-button icon-button-ghost" onClick={close} aria-label="Close preferences">
-            <X size={18} />
-          </button>
-        </header>
-
-        <nav className="prefs-tabs" aria-label="Preference sections">
-          {TABS.map((item) => {
-            const Icon = item.icon;
-            return (
-              <button
-                type="button"
-                key={item.id}
-                className={`prefs-tab ${tab === item.id ? 'is-active' : ''}`}
-                onClick={() => useAppStore.getState().openDialog('preferences', item.id)}
-              >
-                <Icon size={15} />
-                {item.label}
-              </button>
-            );
-          })}
-        </nav>
-
-        <div className="prefs-body">
-          {tab === 'reading' && renderReading()}
-          {tab === 'themes' && renderThemes()}
-          {tab === 'file-types' && renderFileTypes()}
-          {tab === 'data' && renderData()}
-        </div>
+    <Modal title="Preferences" kicker="Doc Viewer" className="preferences-modal" closeLabel="Close preferences" onClose={close}>
+      <div className="prefs-tabs" role="tablist" aria-label="Preference sections" onKeyDown={onTabKey}>
+        {TABS.map((item) => {
+          const Icon = item.icon;
+          const selected = tab === item.id;
+          return (
+            <button
+              type="button"
+              key={item.id}
+              id={`prefs-tab-${item.id}`}
+              role="tab"
+              aria-selected={selected}
+              aria-controls={`prefs-panel-${item.id}`}
+              tabIndex={selected ? 0 : -1}
+              className={`prefs-tab ${selected ? 'is-active' : ''}`}
+              onClick={() => setTab(item.id)}
+            >
+              <Icon size={15} />
+              {item.label}
+            </button>
+          );
+        })}
       </div>
-    </div>
+
+      <div className="prefs-body modal-body" role="tabpanel" id={`prefs-panel-${tab}`} aria-labelledby={`prefs-tab-${tab}`}>
+        {tab === 'general' && renderGeneral()}
+        {tab === 'reading' && renderReading()}
+        {tab === 'themes' && renderThemes()}
+        {tab === 'file-types' && renderFileTypes()}
+        {tab === 'data' && renderData()}
+      </div>
+    </Modal>
   );
 }

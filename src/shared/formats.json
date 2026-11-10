@@ -1,0 +1,139 @@
+{
+  "version": 1,
+  "kinds": {
+    "markdown": {
+      "label": "Markdown",
+      "group": "Markdown",
+      "extensions": ["md", "markdown", "mdx", "mkd", "mdown"]
+    },
+    "docx": {
+      "label": "Word",
+      "group": "Word documents",
+      "extensions": ["docx", "docm"]
+    },
+    "spreadsheet": {
+      "label": "Spreadsheet",
+      "group": "Spreadsheets",
+      "extensions": ["xlsx", "xlsm", "xlsb", "xls", "ods", "csv", "tsv"]
+    },
+    "pdf": {
+      "label": "PDF",
+      "group": "PDF documents",
+      "extensions": ["pdf"]
+    },
+    "html": {
+      "label": "HTML",
+      "group": "HTML documents",
+      "extensions": ["html", "htm", "xhtml"]
+    },
+    "xml": {
+      "label": "XML",
+      "group": "XML documents",
+      "extensions": [
+        "xml", "xsd", "xsl", "xslt", "svg", "csproj", "vbproj", "fsproj", "props", "targets",
+        "xaml", "resx", "plist", "rss", "atom", "kml", "gpx", "drawio", "nuspec", "config"
+      ]
+    },
+    "text": {
+      "label": "Text",
+      "group": "Plain text",
+      "extensions": ["txt", "text", "log", "rst", "adoc", "asciidoc", "org", "srt", "vtt", "nfo"]
+    },
+    "code": {
+      "label": "Code",
+      "group": "Code and data",
+      "extensions": [
+        "json", "jsonc", "jsonl", "ndjson", "json5", "geojson", "webmanifest",
+        "yaml", "yml", "toml", "ini", "cfg", "conf", "env", "properties", "editorconfig",
+        "gitignore", "gitattributes", "lock", "diff", "patch", "tex", "bib", "proto", "tf",
+        "hcl", "gradle", "kts", "cmake", "nix", "zig", "pl", "pm", "ex", "exs", "hs", "scala",
+        "clj", "fs", "vb", "m", "mm", "asm", "js", "jsx", "mjs", "cjs", "ts", "tsx", "py", "rs",
+        "go", "java", "c", "h", "cpp", "hpp", "cc", "cs", "css", "scss", "less", "sh", "bash",
+        "zsh", "bat", "cmd", "ps1", "sql", "rb", "php", "swift", "kt", "lua", "r", "dart", "vue",
+        "svelte", "graphql", "gql", "sln", "mk", "dockerfile"
+      ]
+    },
+    "image": {
+      "label": "Image",
+      "group": "Images",
+      "extensions": ["png", "jpg", "jpeg", "gif", "webp", "bmp", "avif", "ico"]
+    },
+    "notebook": {
+      "label": "Notebook",
+      "group": "Jupyter notebooks",
+      "extensions": ["ipynb"]
+    },
+    "epub": {
+      "label": "EPUB",
+      "group": "E-books",
+      "extensions": ["epub"]
+    },
+    "odt": {
+      "label": "OpenDocument",
+      "group": "OpenDocument text",
+      "extensions": ["odt"]
+    },
+    "pptx": {
+      "label": "Presentation",
+      "group": "Presentations",
+      "extensions": ["pptx"]
+    },
+    "rtf": {
+      "label": "Rich text",
+      "group": "Rich text",
+      "extensions": ["rtf"]
+    }
+  },
+  "names": {
+    "dockerfile": "code",
+    "makefile": "code",
+    "gnumakefile": "code",
+    "cmakelists.txt": "code",
+    "procfile": "code",
+    "gemfile": "code",
+    "rakefile": "code",
+    "vagrantfile": "code",
+    "jenkinsfile": "code",
+    ".gitignore": "code",
+    ".gitattributes": "code",
+    ".editorconfig": "code",
+    ".env": "code",
+    ".npmrc": "code",
+    ".prettierrc": "code",
+    ".eslintrc": "code",
+    "readme": "text",
+    "license": "text",
+    "licence": "text",
+    "changelog": "text",
+    "authors": "text",
+    "contributing": "text",
+    "copying": "text",
+    "notice": "text",
+    "todo": "text"
+  },
+  "languages": {
+    "js": "javascript", "jsx": "javascript", "mjs": "javascript", "cjs": "javascript",
+    "ts": "typescript", "tsx": "typescript", "py": "python", "rs": "rust", "go": "go",
+    "java": "java", "c": "c", "h": "c", "cpp": "cpp", "hpp": "cpp", "cc": "cpp",
+    "cs": "csharp", "css": "css", "scss": "scss", "less": "less", "sh": "bash", "bash": "bash",
+    "zsh": "bash", "bat": "dos", "cmd": "dos", "ps1": "powershell", "sql": "sql", "rb": "ruby",
+    "php": "php", "swift": "swift", "kt": "kotlin", "kts": "kotlin", "lua": "lua", "r": "r",
+    "dart": "dart", "json": "json", "jsonc": "json", "jsonl": "json", "ndjson": "json",
+    "json5": "json", "geojson": "json", "webmanifest": "json", "yaml": "yaml", "yml": "yaml",
+    "toml": "ini", "ini": "ini", "cfg": "ini", "conf": "ini", "env": "ini", "properties": "properties",
+    "editorconfig": "ini", "gitignore": "bash", "gitattributes": "bash", "diff": "diff",
+    "patch": "diff", "tex": "latex", "bib": "latex", "proto": "protobuf", "tf": "ini", "hcl": "ini",
+    "gradle": "gradle", "cmake": "cmake", "nix": "nix", "pl": "perl", "pm": "perl",
+    "ex": "elixir", "exs": "elixir", "hs": "haskell", "scala": "scala", "clj": "clojure",
+    "fs": "fsharp", "vb": "vbnet", "m": "objectivec", "mm": "objectivec", "asm": "x86asm",
+    "vue": "xml", "svelte": "xml", "graphql": "graphql", "gql": "graphql", "xml": "xml",
+    "svg": "xml", "html": "xml", "htm": "xml", "md": "markdown", "markdown": "markdown",
+    "mk": "makefile", "dockerfile": "dockerfile", "makefile": "makefile", "sln": "ini",
+    "lock": "ini"
+  },
+  "associate": [
+    "md", "markdown", "mdx", "docx", "xlsx", "xlsm", "xls", "ods", "csv", "tsv", "pdf",
+    "xml", "xsd", "xsl", "svg", "txt", "log", "json", "yaml", "yml", "toml", "epub", "ipynb",
+    "odt", "rtf"
+  ]
+}

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { DEFAULT_READING_PREFS, DEFAULT_THEME_FALLBACK } from './defaults';
-import { clampPrefs, effectivePrefs, hasPrefsOverride } from './prefs';
+import { clampPrefs, effectivePrefs } from './prefs';
 
 describe('clampPrefs', () => {
   it('clamps every numeric preference to its supported range', () => {
@@ -42,6 +42,14 @@ describe('clampPrefs', () => {
     expect(result.measure).toBe(69);
     expect(result.paragraphSpacing).toBe(0);
   });
+
+  it('falls back to the theme face for unknown typeface values', () => {
+    const result = clampPrefs({
+      ...DEFAULT_READING_PREFS,
+      fontFamily: 'comic-sans' as never,
+    });
+    expect(result.fontFamily).toBe('theme');
+  });
 });
 
 describe('effectivePrefs', () => {
@@ -74,9 +82,13 @@ describe('effectivePrefs', () => {
     expect(result.measure).toBe(40);
   });
 
-  it('detects whether an override object has entries', () => {
-    expect(hasPrefsOverride(undefined)).toBe(false);
-    expect(hasPrefsOverride({})).toBe(false);
-    expect(hasPrefsOverride({ measure: 70 })).toBe(true);
+  it('layers global preferences below per-theme overrides', () => {
+    const result = effectivePrefs(
+      DEFAULT_THEME_FALLBACK,
+      { lineHeight: 2 },
+      { lineHeight: 1.4, measure: 80 },
+    );
+    expect(result.lineHeight).toBe(2);
+    expect(result.measure).toBe(80);
   });
 });

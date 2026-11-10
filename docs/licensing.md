@@ -9,7 +9,7 @@ goal and must be credited.
 `LICENSE` contains the MIT license:
 
 ```
-Copyright (c) 2026 Day For Nite
+Copyright (c) 2026 Gustav Rlo
 ```
 
 Contributions are accepted under the same MIT terms. Do not contribute code you
@@ -61,6 +61,22 @@ runtime dependencies are:
 | encoding_rs | Apache-2.0 OR MIT | Text decoding (Rust) |
 | thiserror | MIT OR Apache-2.0 | Error types (Rust) |
 | chrono | MIT OR Apache-2.0 | Date formatting (Rust) |
+| marked-footnote | MIT | Markdown footnotes |
+| KaTeX | MIT | Math rendering (loaded only when a document has math) |
+| docx-preview | Apache-2.0 | Word layout mode (with JSZip, MIT OR GPL-3.0; used under MIT) |
+| chardetng | Apache-2.0 OR MIT | Encoding detection (Rust) |
+| dunce | CC0-1.0 OR MIT-0 OR Apache-2.0 | Windows path normalization (Rust) |
+| windows | MIT OR Apache-2.0 | Jump List integration (Rust) |
+
+Phosphor icons are copied into `src/components/ui/icons.ts` by
+`scripts/generate-icons.mjs` (regular, fill, and bold weights only); the MIT
+notice applies to that file.
+
+Not used, by policy: **Mermaid** (diagram rendering) depends on `elkjs`, which is
+EPL-2.0 OR GPL-3.0. Mermaid blocks are shown as labelled source instead.
+
+The in-app licenses dialog reads `src/shared/licenses.json`, which
+`npm run notices` generates from the same inventory as the notices file.
 
 Fonts, all under OFL-1.1:
 
@@ -68,6 +84,10 @@ Fonts, all under OFL-1.1:
 - Literata Variable
 - Source Serif 4 Variable
 - JetBrains Mono Variable
+- Newsreader Variable
+- IBM Plex Sans Variable
+- Atkinson Hyperlegible Next Variable
+- Saira Condensed (static weights 400/500/600, via `@fontsource/saira-condensed`)
 
 The OFL requires that the font names are not used to promote modified versions
 and that the license text accompanies the fonts. The notices file includes the
@@ -82,7 +102,7 @@ bundled OFL text.
 3. **Credit fonts.** OFL-1.1 requires the license text and copyright notice. Do
    not rename a modified font to its reserved name.
 4. **Credit the visual language.** Warm Ink and the supplied style reference are
-   Day For Nite design work. Do not present them as a third-party open-source
+   Gustav Rlo design work. Do not present them as a third-party open-source
    asset or as a contributor's original work.
 5. **Credit external assets.** Every icon, illustration, sample document, or
    screenshot must have a recorded source, author, license, and attribution.
@@ -140,7 +160,10 @@ change. Do not hand-edit it.
 
 - Contributor Covenant 2.1 (code of conduct), CC BY 4.0, attributed in
   `CODE_OF_CONDUCT.md`.
-- Warm Ink Style Bible, supplied by Day For Nite as the visual reference for the
+- Warm Ink Style Bible, supplied by Gustav Rlo as the visual reference for the
   application shell. It is not a third-party distribution. The reference embeds
   Tailwind CSS preflight (MIT, Copyright (c) Tailwind Labs, Inc.).
+- UE58PLT Asset Browser Tester SOP, supplied by Gustav Rlo as the visual
+  reference for the Tech Moca theme branch. It is not a third-party
+  distribution.
 - The application icon is original work created for Doc Viewer.

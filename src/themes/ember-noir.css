@@ -3,27 +3,27 @@
   "id": "ember-noir",
   "name": "Ember Noir",
   "appearance": "dark",
-  "description": "Warm near-black with a burnt-orange accent.",
-  "author": "Day For Nite",
+  "description": "Ember Forge: hot ember orange on a near-black warm floor.",
+  "author": "Gustav Rlo",
   "version": "1.0.0",
   "order": 5,
   "swatches": [
-    "#141110",
-    "#201A17",
-    "#DED5CE",
-    "#C97B5A"
+    "#140B07",
+    "#241610",
+    "#F0E4DA",
+    "#F07843"
   ]
 }
 */
 :root {
-  --dv-accent: #C97B5A;
-  --dv-accent-text: #120D0B;
-  --dv-bg: #141110;
-  --dv-bg-alt: #171312;
-  --dv-border: #2C2420;
-  --dv-border-strong: #382E28;
-  --dv-code-bg: #191513;
-  --dv-code-text: #D8CCC3;
+  --dv-accent: #F07843;
+  --dv-accent-text: #140805;
+  --dv-bg: #140B07;
+  --dv-bg-alt: #150E0A;
+  --dv-border: #35241C;
+  --dv-border-strong: #463024;
+  --dv-code-bg: #140D0A;
+  --dv-code-text: #E6D2C5;
   --dv-font-body: "Inter Variable", "Segoe UI", system-ui, sans-serif;
   --dv-font-mono: "JetBrains Mono Variable", Consolas, monospace;
   --dv-font-ui: "Inter Variable", "Segoe UI", system-ui, sans-serif;
@@ -32,25 +32,25 @@
   --dv-hl-sage: rgba(145, 170, 135, 0.28);
   --dv-hl-sky: rgba(130, 160, 185, 0.28);
   --dv-hl-violet: rgba(170, 150, 190, 0.28);
-  --dv-inset: #191513;
-  --dv-letter-spacing: 0.005em;
-  --dv-line-height: 1.72;
-  --dv-link: #D99677;
-  --dv-measure: 68ch;
-  --dv-paragraph-gap: 0.9em;
-  --dv-quote: #B0A39A;
+  --dv-inset: #180F0B;
+  --dv-letter-spacing: 0.004em;
+  --dv-line-height: 1.60;
+  --dv-link: #FF9A6B;
+  --dv-measure: 70ch;
+  --dv-paragraph-gap: 0.80em;
+  --dv-quote: #C0A899;
   --dv-radius-lg: 16px;
   --dv-radius-md: 12px;
   --dv-radius-sm: 6px;
   --dv-reading-size: 18px;
-  --dv-scrollbar: #2C2420;
-  --dv-scrollbar-hover: #4D433C;
-  --dv-selection: rgba(201, 123, 90, 0.28);
+  --dv-scrollbar: #35241C;
+  --dv-scrollbar-hover: #584031;
+  --dv-selection: rgba(240, 120, 67, 0.30);
   --dv-shadow: 0 18px 48px rgba(0, 0, 0, 0.36);
-  --dv-surface: #201A17;
-  --dv-surface-alt: #251E1A;
-  --dv-text: #DED5CE;
-  --dv-text-disabled: #4D433C;
-  --dv-text-secondary: #B0A39A;
-  --dv-text-tertiary: #7A6C63;
+  --dv-surface: #241610;
+  --dv-surface-alt: #2D1D15;
+  --dv-text: #F0E4DA;
+  --dv-text-disabled: #4A3A31;
+  --dv-text-secondary: #C0A899;
+  --dv-text-tertiary: #8A7567;
 }

@@ -2,6 +2,7 @@ import {
   DEFAULT_THEME_FALLBACK,
   FALLBACK_THEME_VARS,
   FONT_STACKS,
+  OPTIONAL_THEME_VARIABLE_NAMES,
   THEME_VARIABLE_NAMES,
 } from './defaults';
 import type { ReadingPrefs, ThemeDef, ThemeMeta } from './types';
@@ -36,6 +37,7 @@ const COLOR_VARIABLES = new Set([
   'hl-violet',
   'scrollbar',
   'scrollbar-hover',
+  ...OPTIONAL_THEME_VARIABLE_NAMES,
 ]);
 
 const FONT_VARIABLES = new Set(['font-body', 'font-ui', 'font-mono']);
@@ -55,7 +57,10 @@ const LENGTH_PATTERN = /^-?\d+(\.\d+)?(px|rem|em|ch|%|pt|vh|vw)?$/i;
 const NUMBER_PATTERN = /^\d+(\.\d+)?$/;
 const FONT_PATTERN = /^[a-z0-9\s,'"_.-]+$/i;
 
-const ALLOWED_VARIABLE_KEYS = new Set<string>(THEME_VARIABLE_NAMES);
+const ALLOWED_VARIABLE_KEYS = new Set<string>([
+  ...THEME_VARIABLE_NAMES,
+  ...OPTIONAL_THEME_VARIABLE_NAMES,
+]);
 
 export interface ThemeParseResult {
   theme: ThemeDef;
@@ -98,6 +103,7 @@ function parseMeta(raw: string, builtin: boolean): ThemeMeta {
   const swatches = Array.isArray(data.swatches)
     ? data.swatches.filter((swatch): swatch is string => typeof swatch === 'string').slice(0, 5)
     : [];
+  const branch = typeof data.branch === 'string' ? data.branch.trim().toLowerCase() : '';
 
   return {
     id,
@@ -110,6 +116,7 @@ function parseMeta(raw: string, builtin: boolean): ThemeMeta {
     swatches,
     builtin,
     order: typeof data.order === 'number' ? data.order : 100,
+    ...(branch ? { branch } : {}),
   };
 }
 
@@ -224,6 +231,7 @@ export function canonicalThemeCss(meta: ThemeMeta, vars: Record<string, string>)
     author: meta.author,
     version: meta.version,
     order: meta.order,
+    ...(meta.branch ? { branch: meta.branch } : {}),
     swatches: meta.swatches,
   };
 
@@ -280,6 +288,12 @@ export function resolveReadingVars(
     '--dv-paragraph-gap': `${clamp(prefs.paragraphSpacing, 0, 2).toFixed(2)}em`,
     '--dv-justify': prefs.justify ? 'justify' : 'start',
     '--dv-hyphenate': prefs.hyphenate ? 'auto' : 'manual',
+    // Opaque highlight colours for swatches and underline accents (D11).
+    '--dv-hl-amber-solid': solidColor(theme.vars['--dv-hl-amber'] ?? ''),
+    '--dv-hl-sage-solid': solidColor(theme.vars['--dv-hl-sage'] ?? ''),
+    '--dv-hl-rose-solid': solidColor(theme.vars['--dv-hl-rose'] ?? ''),
+    '--dv-hl-sky-solid': solidColor(theme.vars['--dv-hl-sky'] ?? ''),
+    '--dv-hl-violet-solid': solidColor(theme.vars['--dv-hl-violet'] ?? ''),
   };
 }
 
@@ -321,21 +335,8 @@ export function findTheme(themes: ThemeDef[], id: string): ThemeDef {
   return themes.find((theme) => theme.meta.id === id) ?? themes[0] ?? DEFAULT_THEME_FALLBACK;
 }
 
-export function isBuiltinTheme(themeId: string): boolean {
-  return (
-    themeId === 'warm-ink' ||
-    themeId === 'midnight-slate' ||
-    themeId === 'obsidian-plum' ||
-    themeId === 'forest-quiet' ||
-    themeId === 'ember-noir' ||
-    themeId === 'ink-bone' ||
-    themeId === 'ocean-deep' ||
-    themeId === 'graphite-rose' ||
-    themeId === 'solar-dusk' ||
-    themeId === 'terminal-sage' ||
-    themeId === 'paper-white' ||
-    themeId === 'cool-linen' ||
-    themeId === 'sepia-read' ||
-    themeId === 'mint-paper'
-  );
+/** Drop the alpha channel so swatches show the hue at full strength. */
+function solidColor(value: string): string {
+  const match = /rgba?\(\s*([\d.]+)\s*,\s*([\d.]+)\s*,\s*([\d.]+)/i.exec(value);
+  return match ? `rgb(${match[1]}, ${match[2]}, ${match[3]})` : value;
 }

@@ -46,3 +46,5 @@ scratch/
 *.docv.json
 snapshot-export-*.json
 snapshot-export-*.zip
+public/pdfjs/
+tests/fixtures/generated/

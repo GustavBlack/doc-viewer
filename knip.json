@@ -1,0 +1,10 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "entry": ["src/workers/*.ts", "scripts/*.mjs", "tests/e2e/*.spec.ts"],
+  "project": ["src/**/*.{ts,tsx}", "scripts/**/*.mjs", "tests/**/*.ts"],
+  "ignoreDependencies": ["@fontsource/saira-condensed"],
+  "ignoreExportsUsedInFile": true,
+  "rules": {
+    "types": "warn"
+  }
+}

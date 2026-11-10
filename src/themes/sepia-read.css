@@ -3,28 +3,28 @@
   "id": "sepia-read",
   "name": "Sepia Read",
   "appearance": "light",
-  "description": "Classic warm sepia for long reading sessions.",
-  "author": "Day For Nite",
+  "description": "Folio: deep sepia, Source Serif and a classic folio measure.",
+  "author": "Gustav Rlo",
   "version": "1.0.0",
   "order": 13,
   "swatches": [
-    "#F2E8D5",
-    "#F8F0DF",
-    "#3A3226",
-    "#8B5E3C"
+    "#EFE1C5",
+    "#F6EBD3",
+    "#34291D",
+    "#6E4426"
   ]
 }
 */
 :root {
-  --dv-accent: #8B5E3C;
-  --dv-accent-text: #F8F0DF;
-  --dv-bg: #F2E8D5;
-  --dv-bg-alt: #EDE2CC;
-  --dv-border: #DCCDB4;
-  --dv-border-strong: #CCBBA0;
-  --dv-code-bg: #EADFCB;
-  --dv-code-text: #453A2C;
-  --dv-font-body: "Inter Variable", "Segoe UI", system-ui, sans-serif;
+  --dv-accent: #6E4426;
+  --dv-accent-text: #F9F0DE;
+  --dv-bg: #EFE1C5;
+  --dv-bg-alt: #E6D4B4;
+  --dv-border: #D2BD98;
+  --dv-border-strong: #BDA680;
+  --dv-code-bg: #E8D8BA;
+  --dv-code-text: #45382A;
+  --dv-font-body: "Source Serif 4 Variable", Georgia, serif;
   --dv-font-mono: "JetBrains Mono Variable", Consolas, monospace;
   --dv-font-ui: "Inter Variable", "Segoe UI", system-ui, sans-serif;
   --dv-hl-amber: rgba(190, 140, 70, 0.34);
@@ -32,25 +32,25 @@
   --dv-hl-sage: rgba(115, 145, 105, 0.28);
   --dv-hl-sky: rgba(105, 145, 170, 0.24);
   --dv-hl-violet: rgba(145, 125, 170, 0.24);
-  --dv-inset: #EADFCB;
-  --dv-letter-spacing: 0.005em;
-  --dv-line-height: 1.72;
-  --dv-link: #7A4F30;
-  --dv-measure: 68ch;
-  --dv-paragraph-gap: 0.9em;
-  --dv-quote: #6A5E4D;
+  --dv-inset: #E3D0AE;
+  --dv-letter-spacing: 0.001em;
+  --dv-line-height: 1.86;
+  --dv-link: #5F3A20;
+  --dv-measure: 58ch;
+  --dv-paragraph-gap: 1.05em;
+  --dv-quote: #62523F;
   --dv-radius-lg: 16px;
   --dv-radius-md: 12px;
   --dv-radius-sm: 6px;
-  --dv-reading-size: 18px;
-  --dv-scrollbar: #D8C8AE;
-  --dv-scrollbar-hover: #B8AA94;
-  --dv-selection: rgba(139, 94, 60, 0.22);
+  --dv-reading-size: 20px;
+  --dv-scrollbar: #D2BD98;
+  --dv-scrollbar-hover: #B39B74;
+  --dv-selection: rgba(110, 68, 38, 0.22);
   --dv-shadow: 0 12px 32px rgba(70, 55, 35, 0.14);
-  --dv-surface: #F8F0DF;
-  --dv-surface-alt: #F4EBD9;
-  --dv-text: #3A3226;
-  --dv-text-disabled: #B8AA94;
-  --dv-text-secondary: #6A5E4D;
-  --dv-text-tertiary: #857660;
+  --dv-surface: #F6EBD3;
+  --dv-surface-alt: #F0E2C9;
+  --dv-text: #34291D;
+  --dv-text-disabled: #B9A68B;
+  --dv-text-secondary: #62523F;
+  --dv-text-tertiary: #877057;
 }

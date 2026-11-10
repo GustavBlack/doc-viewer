@@ -6,7 +6,6 @@ import {
   escapeRegExp,
   isEditableTarget,
   normalizeWhitespace,
-  safeJsonParse,
   throttle,
   uid,
 } from './utils';
@@ -41,14 +40,6 @@ describe('whitespace and escaping', () => {
   it('escapes regex metacharacters', () => {
     const escaped = escapeRegExp('a.b*c+?[d](e){f}^$|\\');
     expect(new RegExp(escaped).test('a.b*c+?[d](e){f}^$|\\')).toBe(true);
-  });
-});
-
-describe('safeJsonParse', () => {
-  it('parses valid JSON and returns null for invalid input', () => {
-    expect(safeJsonParse<{ a: number }>('{"a":1}')).toEqual({ a: 1 });
-    expect(safeJsonParse('{bad')).toBeNull();
-    expect(safeJsonParse(null)).toBeNull();
   });
 });
 

@@ -1,8 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "Doc Viewer",
-  "version": "0.1.0",
-  "identifier": "com.dayfornite.docviewer",
+  "version": "../package.json",
+  "identifier": "com.gustavrlo.docviewer",
   "build": {
     "beforeDevCommand": "npm run dev",
     "devUrl": "http://localhost:1420",
@@ -30,12 +30,14 @@
       }
     ],
     "security": {
-      "csp": "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; script-src 'self'; worker-src 'self' blob:; connect-src ipc: http://ipc.localhost; frame-src 'self' data: blob:; media-src 'self' data: blob:; object-src 'none'; base-uri 'self'; form-action 'none'"
+      "csp": "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; connect-src 'self' ipc: http://ipc.localhost; frame-src 'self' data: blob:; media-src 'self' data: blob:; object-src 'none'; base-uri 'self'; form-action 'none'"
     }
   },
   "bundle": {
     "active": true,
-    "targets": ["nsis"],
+    "targets": [
+      "nsis"
+    ],
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",
@@ -43,75 +45,189 @@
       "icons/icon.icns",
       "icons/icon.ico"
     ],
-    "publisher": "Day For Nite",
-    "copyright": "Copyright © 2026 Day For Nite",
+    "publisher": "Gustav Rlo",
+    "copyright": "Copyright © 2026 Gustav Rlo",
     "category": "Productivity",
     "shortDescription": "A fast, beautiful, read-only document viewer.",
-    "longDescription": "Doc Viewer opens Markdown, Word, PDF, Excel, CSV, XML, HTML, and text documents instantly in a calm, themeable reading room. It is a viewer, not an editor: no accidental changes, no clutter, no telemetry.",
+    "longDescription": "Doc Viewer opens Markdown, Word, PDF, Excel, CSV, XML, HTML, EPUB, notebooks, and text documents instantly in a calm, themeable reading room. It is a viewer, not an editor: no accidental changes, no clutter, no telemetry.",
     "licenseFile": "../LICENSE",
     "fileAssociations": [
       {
-        "ext": ["md", "markdown"],
+        "ext": [
+          "md",
+          "markdown",
+          "mdx"
+        ],
         "name": "Markdown Document",
         "description": "Markdown document",
         "role": "Viewer",
         "mimeType": "text/markdown"
       },
       {
-        "ext": ["docx"],
+        "ext": [
+          "docx"
+        ],
         "name": "Word Document",
         "description": "Word document",
         "role": "Viewer",
         "mimeType": "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
       },
       {
-        "ext": ["xlsx"],
+        "ext": [
+          "xlsx"
+        ],
         "name": "Excel Workbook",
         "description": "Excel workbook",
         "role": "Viewer",
         "mimeType": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
       },
       {
-        "ext": ["xls"],
+        "ext": [
+          "xlsm"
+        ],
+        "name": "Excel Macro-Enabled Workbook",
+        "description": "Excel workbook with macros (macros never run)",
+        "role": "Viewer",
+        "mimeType": "application/vnd.ms-excel.sheet.macroEnabled.12"
+      },
+      {
+        "ext": [
+          "xls"
+        ],
         "name": "Excel Workbook (Legacy)",
         "description": "Legacy Excel workbook",
         "role": "Viewer",
         "mimeType": "application/vnd.ms-excel"
       },
       {
-        "ext": ["csv"],
+        "ext": [
+          "ods"
+        ],
+        "name": "OpenDocument Spreadsheet",
+        "description": "OpenDocument spreadsheet",
+        "role": "Viewer",
+        "mimeType": "application/vnd.oasis.opendocument.spreadsheet"
+      },
+      {
+        "ext": [
+          "csv"
+        ],
         "name": "CSV Document",
         "description": "Comma-separated values",
         "role": "Viewer",
         "mimeType": "text/csv"
       },
       {
-        "ext": ["pdf"],
+        "ext": [
+          "tsv"
+        ],
+        "name": "TSV Document",
+        "description": "Tab-separated values",
+        "role": "Viewer",
+        "mimeType": "text/tab-separated-values"
+      },
+      {
+        "ext": [
+          "pdf"
+        ],
         "name": "PDF Document",
         "description": "Portable Document Format",
         "role": "Viewer",
         "mimeType": "application/pdf"
       },
       {
-        "ext": ["xml"],
+        "ext": [
+          "xml",
+          "xsd",
+          "xsl"
+        ],
         "name": "XML Document",
         "description": "XML document",
         "role": "Viewer",
         "mimeType": "application/xml"
       },
       {
-        "ext": ["txt"],
+        "ext": [
+          "svg"
+        ],
+        "name": "SVG Image",
+        "description": "Scalable Vector Graphics image",
+        "role": "Viewer",
+        "mimeType": "image/svg+xml"
+      },
+      {
+        "ext": [
+          "txt",
+          "log"
+        ],
         "name": "Text Document",
         "description": "Plain text document",
         "role": "Viewer",
         "mimeType": "text/plain"
       },
       {
-        "ext": ["json"],
+        "ext": [
+          "json"
+        ],
         "name": "JSON Document",
         "description": "JSON document",
         "role": "Viewer",
         "mimeType": "application/json"
+      },
+      {
+        "ext": [
+          "yaml",
+          "yml"
+        ],
+        "name": "YAML Document",
+        "description": "YAML document",
+        "role": "Viewer",
+        "mimeType": "application/yaml"
+      },
+      {
+        "ext": [
+          "toml"
+        ],
+        "name": "TOML Document",
+        "description": "TOML document",
+        "role": "Viewer",
+        "mimeType": "application/toml"
+      },
+      {
+        "ext": [
+          "epub"
+        ],
+        "name": "EPUB Book",
+        "description": "EPUB e-book",
+        "role": "Viewer",
+        "mimeType": "application/epub+zip"
+      },
+      {
+        "ext": [
+          "ipynb"
+        ],
+        "name": "Jupyter Notebook",
+        "description": "Jupyter notebook",
+        "role": "Viewer",
+        "mimeType": "application/x-ipynb+json"
+      },
+      {
+        "ext": [
+          "odt"
+        ],
+        "name": "OpenDocument Text",
+        "description": "OpenDocument text document",
+        "role": "Viewer",
+        "mimeType": "application/vnd.oasis.opendocument.text"
+      },
+      {
+        "ext": [
+          "rtf"
+        ],
+        "name": "Rich Text Document",
+        "description": "Rich Text Format document",
+        "role": "Viewer",
+        "mimeType": "application/rtf"
       }
     ],
     "windows": {
@@ -121,7 +237,10 @@
       "nsis": {
         "installMode": "currentUser",
         "displayLanguageSelector": false,
-        "languages": ["English"],
+        "languages": [
+          "English"
+        ],
+        "template": "installer/installer.nsi",
         "installerHooks": "installer/hooks.nsh"
       }
     }

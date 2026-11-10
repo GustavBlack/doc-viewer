@@ -25,7 +25,7 @@ on panic, and stripped symbols.
 The Windows installer is written to:
 
 ```
-src-tauri/target/release/bundle/nsis/Doc Viewer_0.1.0_x64-setup.exe
+src-tauri/target/release/bundle/nsis/Doc Viewer_0.2.0_x64-setup.exe
 ```
 
 The exact filename may vary slightly with the Tauri CLI version. The raw
@@ -35,14 +35,22 @@ executable is at `src-tauri/target/release/doc-viewer.exe`.
 
 - Installs per user or per machine according to the NSIS configuration.
 - Registers supported document extensions as optional handlers.
+- On upgrade, shows a single **Update Doc Viewer** choice. The existing version
+  is replaced in one step; no manual uninstall is required.
+- Upgrade removal runs the previous uninstaller silently, so app data is
+  preserved: settings, themes, reading history, highlights, and recent files.
 - On interactive uninstall, offers to delete Doc Viewer app data.
 - On silent uninstall (used by upgrades and managed deployment), preserves app
-  data: settings, themes, history, highlights, and recent files.
+  data.
 - Does not require administrator rights for a per-user install.
+
+The one-click upgrade page is implemented in the custom NSIS template at
+`src-tauri/installer/installer.nsi` (Tauri CLI 2.12.4 base). If the Tauri
+template is upgraded later, diff this file against the new upstream template.
 
 ## Signing
 
-The v0.1.0 proof of concept is not code-signed. Windows SmartScreen may warn on
+The v0.2.0 build is not code-signed. Windows SmartScreen may warn on
 first launch. For a public release:
 
 1. Obtain a code-signing certificate.
@@ -54,14 +62,19 @@ Never commit certificate files or signing passwords. Use CI secrets.
 
 ## Release checklist
 
-- [ ] Version bumped in `package.json`, `src-tauri/Cargo.toml`, and
-      `src-tauri/tauri.conf.json`; they must match.
+- [ ] Version bumped in `package.json` (the frontend and `tauri.conf.json` read
+      it) and in `src-tauri/Cargo.toml`; run `npm install --package-lock-only`
+      and `cargo check` to update the lockfiles. `npm run check-version` fails on
+      drift.
 - [ ] `CHANGELOG.md` updated.
 - [ ] `npm ci` from a clean checkout.
 - [ ] `npm run verify` passes.
 - [ ] `cargo test` and `cargo clippy` pass.
 - [ ] `npm run licenses -- --rust` passes.
-- [ ] `npm run notices` run and committed.
+- [ ] `npm run notices` run; `THIRD_PARTY_NOTICES.md` and
+      `src/shared/licenses.json` committed.
+- [ ] `npm run test:e2e` passes.
+- [ ] "Checks for the installed build" in `docs/testing.md` done.
 - [ ] Manual test matrix in `docs/testing.md` completed.
 - [ ] Installer built and smoke-tested on a clean Windows VM.
 - [ ] Cold start measured and recorded.

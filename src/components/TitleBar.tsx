@@ -1,8 +1,11 @@
-import { useEffect, useRef, useState } from 'react';
 import {
+  ArrowLeft,
+  ArrowRight,
   ArrowsOutSimple,
+  BookOpen,
   CaretDown,
   ClockCounterClockwise,
+  Copy,
   DownloadSimple,
   FileText,
   FolderOpen,
@@ -11,65 +14,95 @@ import {
   Info,
   ListBullets,
   MagnifyingGlass,
+  Minus,
   Palette,
+  Printer,
   Question,
   SidebarSimple,
+  Square,
   TextAa,
   X,
-  Minus,
-  Square,
-  Copy,
-  BookOpen,
-} from '@phosphor-icons/react';
+} from './ui/icons';
+import { useEffect, useRef, useState } from 'react';
 
-import { DEFAULT_READING_PREFS } from '../lib/defaults';
-import { effectivePrefs } from '../lib/prefs';
-import * as platform from '../lib/platform';
-import { findTheme } from '../lib/themes';
-import { clamp, shortcutLabel } from '../lib/utils';
 import {
-  selectActivePane,
-  selectThemeForPane,
-  useAppStore,
-} from '../store/appStore';
-import Menu, { type MenuItem } from './ui/Menu';
+  adjustSize,
+  navigateHistory,
+  nextTheme,
+  openFind,
+  printPane,
+  toggleOutline,
+  usesViewZoom,
+} from '../app/actions';
+import * as platform from '../lib/platform';
+import { shortcutFor, type ShortcutId } from '../lib/shortcuts';
+import { shortcutLabel } from '../lib/utils';
+import { selectActivePane, selectDefaultTheme, selectThemeForPane, useAppStore } from '../store/appStore';
 import ThemePopover from './ThemePopover';
+import Menu, { type MenuItem } from './ui/Menu';
+
+const MENU_ORDER = ['file', 'view', 'preferences', 'help'];
+
+function keys(id: ShortcutId): string {
+  return shortcutLabel(shortcutFor(id).keys);
+}
 
 export default function TitleBar() {
   const [openMenu, setOpenMenu] = useState<string | null>(null);
   const [themeOpen, setThemeOpen] = useState(false);
   const [maximized, setMaximized] = useState(false);
   const themeButtonRef = useRef<HTMLDivElement>(null);
+  const menubarRef = useRef<HTMLElement>(null);
 
-  const panes = useAppStore((state) => state.panes);
+  const paneCount = useAppStore((state) => state.panes.length);
   const activePane = useAppStore(selectActivePane);
   const recent = useAppStore((state) => state.recent);
   const dialog = useAppStore((state) => state.dialog);
-
   const activeTheme = useAppStore((state) => {
     const pane = selectActivePane(state);
-    return pane
-      ? selectThemeForPane(state, pane)
-      : findTheme(state.themes, state.settings.defaultThemeId);
+    return pane ? selectThemeForPane(state, pane) : selectDefaultTheme(state);
   });
 
   useEffect(() => {
     void platform.windowIsMaximized().then(setMaximized);
     let unlisten: (() => void) | undefined;
-    void platform.onWindowResized(() => {
-      void platform.windowIsMaximized().then(setMaximized);
-    }).then((cleanup) => {
-      unlisten = cleanup;
-    });
+    void platform
+      .onWindowResized(() => void platform.windowIsMaximized().then(setMaximized))
+      .then((cleanup) => {
+        unlisten = cleanup;
+      });
     return () => unlisten?.();
   }, []);
+
+  // Close menus on outside click, Escape, and window blur (U1).
+  useEffect(() => {
+    if (openMenu === null) return;
+    const onPointerDown = (event: PointerEvent) => {
+      if (!menubarRef.current?.contains(event.target as Node)) setOpenMenu(null);
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      event.preventDefault();
+      event.stopPropagation();
+      const trigger = menubarRef.current?.querySelector<HTMLElement>('.menu-trigger.is-open');
+      setOpenMenu(null);
+      trigger?.focus();
+    };
+    const onBlur = () => setOpenMenu(null);
+    window.addEventListener('pointerdown', onPointerDown, true);
+    window.addEventListener('keydown', onKeyDown, true);
+    window.addEventListener('blur', onBlur);
+    return () => {
+      window.removeEventListener('pointerdown', onPointerDown, true);
+      window.removeEventListener('keydown', onKeyDown, true);
+      window.removeEventListener('blur', onBlur);
+    };
+  }, [openMenu]);
 
   useEffect(() => {
     if (!themeOpen) return;
     const onPointerDown = (event: PointerEvent) => {
-      if (!themeButtonRef.current?.contains(event.target as Node)) {
-        setThemeOpen(false);
-      }
+      if (!themeButtonRef.current?.contains(event.target as Node)) setThemeOpen(false);
     };
     window.addEventListener('pointerdown', onPointerDown);
     return () => window.removeEventListener('pointerdown', onPointerDown);
@@ -83,73 +116,30 @@ export default function TitleBar() {
   }, [dialog]);
 
   const closeMenus = () => setOpenMenu(null);
-
-  const openDocuments = () => {
-    void platform.pickDocuments().then((files) => {
-      void useAppStore.getState().openFiles(files);
-    });
+  const neighbour = (id: string, direction: -1 | 1) => {
+    const index = MENU_ORDER.indexOf(id);
+    const next = MENU_ORDER[(index + direction + MENU_ORDER.length) % MENU_ORDER.length];
+    setOpenMenu(next);
+    menubarRef.current?.querySelector<HTMLElement>(`[data-menu-id="${next}"]`)?.focus();
   };
 
   const exportTheme = () => {
-    if (!activeTheme) return;
     void platform
-      .saveTextFile(
-        `${activeTheme.meta.id}.css`,
-        activeTheme.rawCss,
-        [{ name: 'Doc Viewer theme', extensions: ['css'] }],
-      )
+      .exportText('theme', `${activeTheme.meta.id}.css`, activeTheme.rawCss)
       .then((path) => {
         if (path) useAppStore.getState().toast(`Exported ${activeTheme.meta.name}.`, 'success');
       })
-      .catch((error) => {
-        useAppStore.getState().toast((error as Error).message, 'error');
-      });
+      .catch((error) => useAppStore.getState().toast((error as Error).message ?? String(error), 'error'));
   };
 
-  const adjustText = (direction: 1 | -1 | 0) => {
-    const state = useAppStore.getState();
-    const pane = selectActivePane(state);
-    if (!pane) return;
-
-    if (pane.file.kind === 'pdf') {
-      const zoom =
-        direction === 0 ? 1 : clamp(pane.zoom + direction * 0.1, 0.5, 3);
-      state.updatePane(pane.id, { zoom });
-      return;
-    }
-
-    const theme = selectThemeForPane(state, pane);
-    const prefs = effectivePrefs(theme, state.settings.prefsByTheme[theme.meta.id]);
-    const fontScale =
-      direction === 0
-        ? DEFAULT_READING_PREFS.fontScale
-        : clamp(prefs.fontScale + direction * 0.05, 0.8, 1.8);
-    state.setPrefs(theme.meta.id, { fontScale });
-  };
-
-  const nextTheme = () => {
-    const state = useAppStore.getState();
-    if (state.themes.length === 0) return;
-    const currentId = activePane?.themeId ?? state.settings.defaultThemeId;
-    const index = state.themes.findIndex((theme) => theme.meta.id === currentId);
-    const next = state.themes[(index + 1) % state.themes.length];
-    if (activePane) {
-      state.setPaneTheme(activePane.id, next.meta.id);
-    } else {
-      state.setDefaultTheme(next.meta.id);
-    }
-  };
+  const paneId = activePane?.id;
+  const zoomWord = activePane && usesViewZoom(activePane) ? 'Zoom' : 'Text';
 
   const fileItems: MenuItem[] = [
-    {
-      label: 'Open Document…',
-      shortcut: shortcutLabel('Ctrl+O'),
-      icon: FolderOpen,
-      onSelect: openDocuments,
-    },
+    { label: 'Open Document…', shortcut: keys('open'), icon: FolderOpen, onSelect: () => void useAppStore.getState().pickAndOpen() },
     { separator: true },
     ...(recent.length > 0
-      ? recent.slice(0, 6).map((entry) => ({
+      ? recent.slice(0, 8).map((entry) => ({
           label: entry.name,
           hint: entry.ext.toUpperCase(),
           icon: FileText,
@@ -157,244 +147,127 @@ export default function TitleBar() {
         }))
       : [{ label: 'No recent files', disabled: true, icon: ClockCounterClockwise }]),
     { separator: true },
+    { label: 'Print…', shortcut: keys('print'), icon: Printer, disabled: !paneId, onSelect: () => paneId && printPane(paneId) },
     {
       label: 'Close Pane',
-      shortcut: shortcutLabel('Ctrl+W'),
+      shortcut: keys('close'),
       icon: X,
-      disabled: !activePane,
-      onSelect: () => {
-        if (activePane) void useAppStore.getState().closePane(activePane.id);
-      },
+      disabled: !paneId,
+      onSelect: () => paneId && void useAppStore.getState().closePane(paneId),
     },
     { separator: true },
-    {
-      label: 'Export Snapshot (JSON)',
-      icon: DownloadSimple,
-      onSelect: () => void useAppStore.getState().exportSnapshot('json'),
-    },
-    {
-      label: 'Export Snapshot Bundle',
-      icon: DownloadSimple,
-      onSelect: () => void useAppStore.getState().exportSnapshot('zip'),
-    },
-    {
-      label: 'Export Current Theme',
-      icon: Palette,
-      onSelect: exportTheme,
-    },
+    { label: 'Export Snapshot (JSON)', icon: DownloadSimple, onSelect: () => void useAppStore.getState().exportSnapshot('json') },
+    { label: 'Export Snapshot Bundle', icon: DownloadSimple, onSelect: () => void useAppStore.getState().exportSnapshot('zip') },
+    { label: 'Export Current Theme', icon: Palette, onSelect: exportTheme },
     { separator: true },
-    {
-      label: 'Quit Doc Viewer',
-      shortcut: shortcutLabel('Alt+F4'),
-      icon: X,
-      onSelect: () => void platform.windowClose(),
-    },
+    { label: 'Quit Doc Viewer', shortcut: keys('quit'), icon: X, onSelect: () => void platform.windowClose() },
   ];
 
   const viewItems: MenuItem[] = [
     {
       label: 'Toggle Outline',
-      shortcut: shortcutLabel('Ctrl+B'),
+      shortcut: keys('outline'),
       icon: ListBullets,
       checked: Boolean(activePane?.outlineOpen),
-      disabled: !activePane,
-      onSelect: () => {
-        if (activePane) {
-          useAppStore
-            .getState()
-            .updatePane(activePane.id, { outlineOpen: !activePane.outlineOpen });
-        }
-      },
+      disabled: !activePane || activePane.outline.length === 0,
+      onSelect: () => paneId && toggleOutline(paneId),
     },
     {
       label: 'Toggle Highlights',
-      shortcut: shortcutLabel('Ctrl+H'),
+      shortcut: keys('highlights'),
       icon: Highlighter,
       checked: Boolean(activePane?.highlightsOpen),
-      disabled: !activePane,
-      onSelect: () => {
-        if (activePane) {
-          useAppStore
-            .getState()
-            .updatePane(activePane.id, { highlightsOpen: !activePane.highlightsOpen });
-        }
-      },
+      disabled: !paneId,
+      onSelect: () =>
+        activePane && useAppStore.getState().updatePane(activePane.id, { highlightsOpen: !activePane.highlightsOpen }),
     },
-    {
-      label: 'Find in Document',
-      shortcut: shortcutLabel('Ctrl+F'),
-      icon: MagnifyingGlass,
-      disabled: !activePane,
-      onSelect: () => {
-        if (activePane) useAppStore.getState().updatePane(activePane.id, { findOpen: true });
-      },
-    },
+    { label: 'Find in Document', shortcut: keys('find'), icon: MagnifyingGlass, disabled: !paneId, onSelect: () => paneId && openFind(paneId) },
     { separator: true },
-    {
-      label: 'Larger Text',
-      shortcut: shortcutLabel('Ctrl+='),
-      icon: TextAa,
-      disabled: !activePane,
-      onSelect: () => adjustText(1),
-    },
-    {
-      label: 'Smaller Text',
-      shortcut: shortcutLabel('Ctrl+-'),
-      icon: TextAa,
-      disabled: !activePane,
-      onSelect: () => adjustText(-1),
-    },
-    {
-      label: 'Reset Text Size',
-      shortcut: shortcutLabel('Ctrl+0'),
-      icon: TextAa,
-      disabled: !activePane,
-      onSelect: () => adjustText(0),
-    },
+    { label: 'Back', shortcut: keys('back'), icon: ArrowLeft, disabled: !paneId, onSelect: () => paneId && navigateHistory(paneId, -1) },
+    { label: 'Forward', shortcut: keys('forward'), icon: ArrowRight, disabled: !paneId, onSelect: () => paneId && navigateHistory(paneId, 1) },
     { separator: true },
-    {
-      label: 'Next Theme',
-      shortcut: shortcutLabel('Ctrl+Shift+T'),
-      icon: Palette,
-      onSelect: nextTheme,
-    },
-    {
-      label: 'Full Screen',
-      shortcut: 'F11',
-      icon: ArrowsOutSimple,
-      onSelect: () => void platform.toggleFullscreen(),
-    },
+    { label: `Larger ${zoomWord}`, shortcut: keys('larger'), icon: TextAa, disabled: !paneId, onSelect: () => paneId && adjustSize(paneId, 1) },
+    { label: `Smaller ${zoomWord}`, shortcut: keys('smaller'), icon: TextAa, disabled: !paneId, onSelect: () => paneId && adjustSize(paneId, -1) },
+    { label: `Reset ${zoomWord} Size`, shortcut: keys('reset'), icon: TextAa, disabled: !paneId, onSelect: () => paneId && adjustSize(paneId, 0) },
+    { separator: true },
+    { label: 'Next Theme', shortcut: keys('nextTheme'), icon: Palette, onSelect: nextTheme },
+    { label: 'Full Screen', shortcut: keys('fullscreen'), icon: ArrowsOutSimple, onSelect: () => void platform.toggleFullscreen() },
   ];
 
+  const open = (dialogName: 'preferences', tab?: string) => () => useAppStore.getState().openDialog(dialogName, tab);
   const preferenceItems: MenuItem[] = [
-    {
-      label: 'Preferences…',
-      shortcut: shortcutLabel('Ctrl+,'),
-      icon: GearSix,
-      onSelect: () => useAppStore.getState().openDialog('preferences'),
-    },
+    { label: 'Preferences…', shortcut: keys('preferences'), icon: GearSix, onSelect: open('preferences') },
     { separator: true },
-    {
-      label: 'Reading Settings',
-      icon: BookOpen,
-      onSelect: () => useAppStore.getState().openDialog('preferences', 'reading'),
-    },
-    {
-      label: 'Themes',
-      icon: Palette,
-      onSelect: () => useAppStore.getState().openDialog('preferences', 'themes'),
-    },
-    {
-      label: 'File Types',
-      icon: FileText,
-      onSelect: () => useAppStore.getState().openDialog('preferences', 'file-types'),
-    },
-    {
-      label: 'Data & Snapshots',
-      icon: DownloadSimple,
-      onSelect: () => useAppStore.getState().openDialog('preferences', 'data'),
-    },
+    { label: 'General', icon: GearSix, onSelect: open('preferences', 'general') },
+    { label: 'Reading Settings', icon: BookOpen, onSelect: open('preferences', 'reading') },
+    { label: 'Themes', icon: Palette, onSelect: open('preferences', 'themes') },
+    { label: 'File Types', icon: FileText, onSelect: open('preferences', 'file-types') },
+    { label: 'Data & Snapshots', icon: DownloadSimple, onSelect: open('preferences', 'data') },
   ];
 
   const helpItems: MenuItem[] = [
-    {
-      label: 'Keyboard Shortcuts',
-      shortcut: 'F1',
-      icon: Question,
-      onSelect: () => useAppStore.getState().openDialog('shortcuts'),
-    },
-    {
-      label: 'About Doc Viewer',
-      icon: Info,
-      onSelect: () => useAppStore.getState().openDialog('about'),
-    },
-    {
-      label: 'Open Source Licenses',
-      icon: FileText,
-      onSelect: () => useAppStore.getState().openDialog('licenses'),
-    },
+    { label: 'Keyboard Shortcuts', shortcut: keys('help'), icon: Question, onSelect: () => useAppStore.getState().openDialog('shortcuts') },
+    { label: 'About Doc Viewer', icon: Info, onSelect: () => useAppStore.getState().openDialog('about') },
+    { label: 'Open Source Licenses', icon: FileText, onSelect: () => useAppStore.getState().openDialog('licenses') },
     { separator: true },
     {
       label: 'Report an Issue',
       icon: SidebarSimple,
-      onSelect: () =>
-        void platform.openExternal('https://github.com/dayfornite/doc-viewer/issues'),
+      onSelect: () => void platform.openExternal('https://github.com/gustavrlo/doc-viewer/issues'),
     },
   ];
 
   const anyOpen = openMenu !== null;
+  const menus: Array<[string, string, MenuItem[], 'left' | 'right']> = [
+    ['file', 'File', fileItems, 'left'],
+    ['view', 'View', viewItems, 'left'],
+    ['preferences', 'Preferences', preferenceItems, 'left'],
+    ['help', 'Help', helpItems, 'right'],
+  ];
 
   return (
     <header className="titlebar">
-      <div
-        className="titlebar-brand"
-        data-tauri-drag-region
-        onDoubleClick={() => void platform.windowToggleMaximize()}
-      >
+      {/* Tauri's drag script toggles maximize on double-click itself (U16). */}
+      <div className="titlebar-brand" data-tauri-drag-region="deep">
         <span className="app-dot" />
         <span className="app-name">Doc Viewer</span>
       </div>
 
-      <nav className="menubar" aria-label="Application menu">
-        <Menu
-          id="file"
-          label="File"
-          items={fileItems}
-          open={openMenu === 'file'}
-          anyOpen={anyOpen}
-          onOpen={setOpenMenu}
-          onClose={closeMenus}
-        />
-        <Menu
-          id="view"
-          label="View"
-          items={viewItems}
-          open={openMenu === 'view'}
-          anyOpen={anyOpen}
-          onOpen={setOpenMenu}
-          onClose={closeMenus}
-        />
-        <Menu
-          id="preferences"
-          label="Preferences"
-          items={preferenceItems}
-          open={openMenu === 'preferences'}
-          anyOpen={anyOpen}
-          onOpen={setOpenMenu}
-          onClose={closeMenus}
-        />
-        <Menu
-          id="help"
-          label="Help"
-          items={helpItems}
-          open={openMenu === 'help'}
-          anyOpen={anyOpen}
-          align="right"
-          onOpen={setOpenMenu}
-          onClose={closeMenus}
-        />
+      <nav className="menubar" aria-label="Application menu" ref={menubarRef}>
+        {menus.map(([id, label, items, align]) => (
+          <Menu
+            key={id}
+            id={id}
+            label={label}
+            items={items}
+            open={openMenu === id}
+            anyOpen={anyOpen}
+            align={align}
+            onOpen={setOpenMenu}
+            onClose={closeMenus}
+            onNeighbour={neighbour}
+          />
+        ))}
       </nav>
 
-      <div
-        className="titlebar-drag"
-        data-tauri-drag-region
-        onDoubleClick={() => void platform.windowToggleMaximize()}
-      />
+      <div className="titlebar-drag" data-tauri-drag-region />
 
       <div className="titlebar-right">
+        {paneCount > 1 && (
+          <span className="pane-count" title={`${paneCount} open documents`}>
+            {paneCount}
+          </span>
+        )}
         <div className="theme-button-wrap" ref={themeButtonRef}>
           <button
             type="button"
             className={`theme-button ${themeOpen ? 'is-open' : ''}`}
-            onClick={() => setThemeOpen((open) => !open)}
+            onClick={() => setThemeOpen((value) => !value)}
             title="Change theme"
             aria-haspopup="dialog"
             aria-expanded={themeOpen}
           >
-            <span
-              className="theme-button-dot"
-              style={{ background: activeTheme.vars['--dv-accent'] }}
-            />
+            <span className="theme-button-dot" style={{ background: activeTheme.vars['--dv-accent'] }} />
             <span className="theme-button-label">{activeTheme.meta.name}</span>
             <CaretDown size={12} />
           </button>
@@ -402,13 +275,7 @@ export default function TitleBar() {
         </div>
 
         <div className="window-controls">
-          <button
-            type="button"
-            className="window-control"
-            aria-label="Minimize"
-            title="Minimize"
-            onClick={() => void platform.windowMinimize()}
-          >
+          <button type="button" className="window-control" aria-label="Minimize" title="Minimize" onClick={() => void platform.windowMinimize()}>
             <Minus size={12} />
           </button>
           <button
@@ -431,12 +298,6 @@ export default function TitleBar() {
           </button>
         </div>
       </div>
-
-      {panes.length > 1 && (
-        <div className="pane-count" title={`${panes.length} open documents`}>
-          {panes.length}
-        </div>
-      )}
     </header>
   );
 }

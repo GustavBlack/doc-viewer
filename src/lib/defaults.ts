@@ -1,5 +1,8 @@
+import { KIND_ORDER, kindLabel } from './formats';
 import type {
+  AutoScrollSpeed,
   DocKind,
+  FontChoice,
   HighlightColor,
   ReadingPrefs,
   Settings,
@@ -7,7 +10,15 @@ import type {
 } from './types';
 
 export const APP_NAME = 'Doc Viewer';
-export const APP_VERSION = '0.1.0';
+export const APP_VERSION: string = __APP_VERSION__;
+
+/** Ordered slowest to quickest; the context-menu stepper cycles through this. */
+export const AUTO_SCROLL_SPEEDS: AutoScrollSpeed[] = [
+  'slow',
+  'medium',
+  'fast',
+  'instant',
+];
 
 export const DEFAULT_READING_PREFS: ReadingPrefs = {
   fontFamily: 'theme',
@@ -20,7 +31,11 @@ export const DEFAULT_READING_PREFS: ReadingPrefs = {
   hyphenate: false,
 };
 
-export const EXTENSION_THEME_DEFAULTS: Record<string, string> = {
+/**
+ * Optional per-format theme pairings. New installs open every format in the
+ * default theme; Preferences > File Types can apply these with one click.
+ */
+export const SUGGESTED_THEME_PAIRINGS: Record<string, string> = {
   markdown: 'warm-ink',
   docx: 'ink-bone',
   spreadsheet: 'midnight-slate',
@@ -29,20 +44,33 @@ export const EXTENSION_THEME_DEFAULTS: Record<string, string> = {
   xml: 'terminal-sage',
   text: 'warm-ink',
   code: 'terminal-sage',
+  image: 'graphite-rose',
+  notebook: 'warm-ink',
+  epub: 'paper-white',
+  odt: 'ink-bone',
+  pptx: 'midnight-slate',
+  rtf: 'ink-bone',
 };
 
 export const DEFAULT_SETTINGS: Settings = {
   version: 1,
   defaultThemeId: 'warm-ink',
-  extensionThemes: { ...EXTENSION_THEME_DEFAULTS },
+  extensionThemes: {},
+  globalPrefs: {},
   prefsByTheme: {},
-  restoreSession: true,
   smoothScroll: true,
   animations: true,
+  autoScrollSpeed: 'slow',
   rememberThemePerType: true,
   recentLimit: 20,
   outlineWidth: 240,
   showStatusBar: true,
+  shellTheme: 'default',
+  uiDensity: 'standard',
+  appearanceMode: 'manual',
+  lightThemeId: 'paper-white',
+  darkThemeId: 'warm-ink',
+  autoReload: false,
 };
 
 export const HIGHLIGHT_COLORS: {
@@ -57,113 +85,29 @@ export const HIGHLIGHT_COLORS: {
   { id: 'violet', label: 'Violet', cssVar: '--dv-hl-violet' },
 ];
 
-export const GROUP_LABELS: Record<string, string> = {
-  markdown: 'Markdown',
-  docx: 'Word documents',
-  spreadsheet: 'Spreadsheets',
-  pdf: 'PDF documents',
-  html: 'HTML documents',
-  xml: 'XML documents',
-  text: 'Plain text',
-  code: 'Code and data',
-};
-
-export const GROUP_ORDER = [
-  'markdown',
-  'docx',
-  'spreadsheet',
-  'pdf',
-  'html',
-  'xml',
-  'text',
-  'code',
-];
-
-export const SUPPORTED_EXTENSIONS = [
-  'md',
-  'markdown',
-  'mdx',
-  'docx',
-  'xlsx',
-  'xls',
-  'ods',
-  'csv',
-  'tsv',
-  'pdf',
-  'xml',
-  'xsd',
-  'xsl',
-  'xslt',
-  'svg',
-  'html',
-  'htm',
-  'txt',
-  'text',
-  'log',
-  'json',
-  'jsonc',
-  'yaml',
-  'yml',
-  'toml',
-  'ini',
-  'cfg',
-  'conf',
-  'js',
-  'jsx',
-  'mjs',
-  'cjs',
-  'ts',
-  'tsx',
-  'py',
-  'rs',
-  'go',
-  'java',
-  'c',
-  'h',
-  'cpp',
-  'hpp',
-  'cc',
-  'cs',
-  'css',
-  'scss',
-  'less',
-  'sh',
-  'bash',
-  'zsh',
-  'bat',
-  'cmd',
-  'ps1',
-  'sql',
-  'rb',
-  'php',
-  'swift',
-  'kt',
-  'lua',
-  'r',
-  'dart',
-  'vue',
-  'svelte',
-  'graphql',
-  'gql',
-];
-
 export const FONT_STACKS: Record<string, string> = {
   theme: 'var(--dv-font-body)',
   sans: '"Inter Variable", "Segoe UI", system-ui, sans-serif',
   serif: '"Literata Variable", "Source Serif 4 Variable", Georgia, serif',
   mono: '"JetBrains Mono Variable", Consolas, "Courier New", monospace',
+  newsreader: '"Newsreader Variable", Georgia, serif',
+  plex: '"IBM Plex Sans Variable", "Segoe UI", system-ui, sans-serif',
+  atkinson: '"Atkinson Hyperlegible Next Variable", "Segoe UI", system-ui, sans-serif',
 };
 
-export const KIND_LABELS: Record<DocKind, string> = {
-  markdown: 'Markdown',
-  docx: 'Word',
-  spreadsheet: 'Spreadsheet',
-  pdf: 'PDF',
-  xml: 'XML',
-  html: 'HTML',
-  text: 'Text',
-  code: 'Code',
-};
+export const FONT_CHOICES: { value: FontChoice; label: string; note: string }[] = [
+  { value: 'theme', label: 'Theme default', note: 'Follow this theme' },
+  { value: 'sans', label: 'Inter', note: 'Sans · neutral' },
+  { value: 'serif', label: 'Literata', note: 'Serif · warm' },
+  { value: 'mono', label: 'JetBrains Mono', note: 'Mono · technical' },
+  { value: 'newsreader', label: 'Newsreader', note: 'Serif · editorial' },
+  { value: 'plex', label: 'IBM Plex Sans', note: 'Sans · technical' },
+  { value: 'atkinson', label: 'Atkinson Hyperlegible', note: 'Sans · high legibility' },
+];
+
+export const KIND_LABELS: Record<DocKind, string> = Object.fromEntries(
+  KIND_ORDER.map((kind) => [kind, kindLabel(kind)]),
+) as Record<DocKind, string>;
 
 /**
  * The complete theme variable contract. Built-in and custom themes must define
@@ -207,6 +151,22 @@ export const THEME_VARIABLE_NAMES = [
   'shadow',
   'scrollbar',
   'scrollbar-hover',
+] as const;
+
+/**
+ * Tokens a theme may define but does not have to. Missing ones fall back to
+ * values derived from the required palette, so older themes stay valid.
+ */
+export const OPTIONAL_THEME_VARIABLE_NAMES = [
+  'danger',
+  'success',
+  'warning',
+  'syn-keyword',
+  'syn-string',
+  'syn-number',
+  'syn-comment',
+  'syn-function',
+  'syn-type',
 ] as const;
 
 export const FALLBACK_THEME_VARS: Record<string, string> = {
@@ -255,7 +215,7 @@ export const DEFAULT_THEME_FALLBACK: ThemeDef = {
     name: 'Warm Ink',
     appearance: 'dark',
     description: 'Warm charcoal and muted amber. The default reading room.',
-    author: 'Day For Nite',
+    author: 'Gustav Rlo',
     version: '1.0.0',
     swatches: ['#121212', '#1F201F', '#D8D0CB', '#C99A6B'],
     builtin: true,
@@ -265,3 +225,24 @@ export const DEFAULT_THEME_FALLBACK: ThemeDef = {
   rawCss: '',
   defaults: { ...DEFAULT_READING_PREFS },
 };
+
+/** Encodings offered by "Reopen with encoding". Labels are WHATWG names. */
+export const ENCODING_CHOICES: { value: string; label: string }[] = [
+  { value: 'utf-8', label: 'UTF-8' },
+  { value: 'utf-16le', label: 'UTF-16 LE' },
+  { value: 'utf-16be', label: 'UTF-16 BE' },
+  { value: 'windows-1252', label: 'Western (Windows-1252)' },
+  { value: 'windows-1251', label: 'Cyrillic (Windows-1251)' },
+  { value: 'windows-1250', label: 'Central European (Windows-1250)' },
+  { value: 'iso-8859-1', label: 'Latin-1 (ISO-8859-1)' },
+  { value: 'shift_jis', label: 'Japanese (Shift_JIS)' },
+  { value: 'gbk', label: 'Chinese Simplified (GBK)' },
+  { value: 'big5', label: 'Chinese Traditional (Big5)' },
+  { value: 'euc-kr', label: 'Korean (EUC-KR)' },
+];
+
+/** Document size above which the text viewer switches to its virtual mode. */
+export const VIRTUAL_TEXT_CHARS = 300_000;
+export const VIRTUAL_TEXT_LINES = 5_000;
+/** Above this, syntax colouring is off by default in the text viewer. */
+export const MAX_HIGHLIGHT_CHARS = 2_000_000;

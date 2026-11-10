@@ -51,3 +51,10 @@ export function targetWindowSize(
     ),
   };
 }
+
+/** Columns the last pane spans so the grid has no empty cell (D12). */
+export function lastPaneSpan(count: number, columns: number): number {
+  if (count <= 0 || columns <= 1) return 1;
+  const remainder = count % columns;
+  return remainder === 0 ? 1 : columns - remainder + 1;
+}

@@ -84,6 +84,19 @@ These depend on the Tauri shell:
 - [ ] The console shows no CSP violations after opening one file of each type.
 - [ ] A UTF-16 text file and a Windows-1251 file decode correctly.
 - [ ] Editing an open Markdown file elsewhere shows the "Changed on disk" pill.
+- [ ] A `.txt` file opens in the inline editor, saves back to the same path, and
+      keeps its encoding and line endings.
+- [ ] A `.md` file shows raw source in edit mode; Done returns to the rendered
+      view with the edit visible.
+- [ ] File → New Text File opens an unsaved in-memory document; the first save
+      asks for a name and folder, and the pane switches to the saved file.
+- [ ] Closing a pane or the app with unsaved changes offers Save, Discard, and
+      Cancel; Discard leaves the original file unchanged.
+- [ ] The X button (and Alt+F4) with *no* unsaved changes closes the app; the
+      process exits. With a JS close-requested listener registered, Tauri never
+      closes the window itself — the wrapper's `destroy()` does, and it needs
+      the `core:window:allow-destroy` capability. `taskkill /IM doc-viewer.exe`
+      (without `/F`) sends the same WM_CLOSE and works as a scriptable check.
 
 ## Manual desktop test matrix
 
@@ -152,6 +165,26 @@ and confirm the reading position and highlights are restored.
       dark and light themes.
 - [ ] Smooth scrolling is gentle and does not fight trackpad gestures.
 - [ ] Reduced motion disables easing.
+
+### Editing
+
+- [ ] The Edit control appears only for `.txt` and `.md` panes, fades in near
+      the top-right corner, and does not move the header layout.
+- [ ] Edit mode shows a monospace textarea; line breaks are preserved.
+- [ ] Markdown edit mode shows the raw source, not the rendered view.
+- [ ] Save (`Ctrl+S` or the button) writes back to the same path; Done returns
+      to the reading view.
+- [ ] Leaving edit mode with unsaved changes offers Save, Discard, or Cancel.
+- [ ] New Text File creates an empty in-memory document named "Text file.txt"
+      and opens it in edit mode.
+- [ ] The first save of a new file asks for a name and folder; cancelling the
+      dialog keeps the document unsaved.
+- [ ] Closing a new unsaved document offers Save, Discard, or Cancel; Discard
+      leaves no file on disk.
+- [ ] Closing the app with unsaved changes offers Save all, Discard all, or
+      Cancel.
+- [ ] A UTF-16 file and a Windows-1251 file keep their encoding after a save.
+- [ ] A file with CRLF line endings keeps CRLF after a save.
 
 ### Themes
 

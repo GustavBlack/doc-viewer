@@ -42,7 +42,7 @@ function findStep(paneId: string, command: 'find-next' | 'find-prev'): void {
 
 const ACTIONS: Partial<Record<ShortcutId, Action>> = {
   open: () => void useAppStore.getState().pickAndOpen(),
-  close: withPane((id) => void useAppStore.getState().closePane(id)),
+  close: withPane((id) => void useAppStore.getState().requestClosePane(id)),
   nextPane: cyclePane(1),
   prevPane: cyclePane(-1),
   pane: () => {
@@ -85,8 +85,16 @@ export function handleGlobalKey(event: KeyboardEvent): void {
   const pane = selectActivePane(state);
 
   if (event.key === 'Escape') {
+    if (state.unsavedPrompt) {
+      void state.resolveUnsavedPrompt('cancel');
+      return;
+    }
     if (state.dialog) {
       state.closeDialog();
+      return;
+    }
+    if (pane?.editing) {
+      state.toggleEdit(pane.id);
       return;
     }
     if (pane?.findOpen) {
@@ -94,6 +102,29 @@ export function handleGlobalKey(event: KeyboardEvent): void {
       return;
     }
     if (pane?.highlightsOpen) state.updatePane(pane.id, { highlightsOpen: false });
+    return;
+  }
+
+  // The editor owns its keys (Ctrl+S); only app-level shortcuts stay live.
+  if (pane?.editing) {
+    const number = paneNumberFor(event);
+    if (number !== null) {
+      const target = state.panes[number - 1];
+      if (target) {
+        event.preventDefault();
+        focusPane(target.id);
+      }
+      return;
+    }
+    for (const shortcut of SHORTCUTS) {
+      if (shortcut.passive || !matchesShortcut(event, shortcut.keys)) continue;
+      if (!['close', 'open', 'help', 'preferences', 'fullscreen', 'nextPane', 'prevPane'].includes(shortcut.id)) return;
+      const action = ACTIONS[shortcut.id];
+      if (!action) return;
+      event.preventDefault();
+      action(event);
+      return;
+    }
     return;
   }
 

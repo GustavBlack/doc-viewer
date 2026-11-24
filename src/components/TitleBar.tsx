@@ -7,6 +7,7 @@ import {
   ClockCounterClockwise,
   Copy,
   DownloadSimple,
+  FilePlus,
   FileText,
   FolderOpen,
   GearSix,
@@ -136,6 +137,7 @@ export default function TitleBar() {
   const zoomWord = activePane && usesViewZoom(activePane) ? 'Zoom' : 'Text';
 
   const fileItems: MenuItem[] = [
+    { label: 'New Text File', icon: FilePlus, onSelect: () => useAppStore.getState().newTextFile() },
     { label: 'Open Document…', shortcut: keys('open'), icon: FolderOpen, onSelect: () => void useAppStore.getState().pickAndOpen() },
     { separator: true },
     ...(recent.length > 0
@@ -153,7 +155,7 @@ export default function TitleBar() {
       shortcut: keys('close'),
       icon: X,
       disabled: !paneId,
-      onSelect: () => paneId && void useAppStore.getState().closePane(paneId),
+      onSelect: () => paneId && void useAppStore.getState().requestClosePane(paneId),
     },
     { separator: true },
     { label: 'Export Snapshot (JSON)', icon: DownloadSimple, onSelect: () => void useAppStore.getState().exportSnapshot('json') },

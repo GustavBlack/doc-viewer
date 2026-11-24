@@ -25,7 +25,7 @@ on panic, and stripped symbols.
 The Windows installer is written to:
 
 ```
-src-tauri/target/release/bundle/nsis/Doc Viewer_0.2.0_x64-setup.exe
+src-tauri/target/release/bundle/nsis/Doc Viewer_0.2.1_x64-setup.exe
 ```
 
 The exact filename may vary slightly with the Tauri CLI version. The raw

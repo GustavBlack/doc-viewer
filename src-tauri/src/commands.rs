@@ -11,7 +11,7 @@ use crate::storage::{self, ImportedText, StorageInfo, ThemeFile};
 use crate::text;
 use crate::xml::{self, XmlDoc};
 use serde_json::Value;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use tauri::ipc::Response;
 use tauri::{AppHandle, Manager};
 use tauri_plugin_dialog::DialogExt;
@@ -98,6 +98,47 @@ pub async fn read_document_asset(
         std::fs::read(&asset)
             .map(Response::new)
             .map_err(|error| error.to_string())
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn save_document_text(
+    app: AppHandle,
+    path: String,
+    contents: String,
+    encoding: String,
+) -> Result<FileMeta, String> {
+    blocking(move || {
+        paths::save_document_text(&path, &contents, &encoding, &app.state::<AllowedPaths>())
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn save_new_text_document(
+    app: AppHandle,
+    default_name: String,
+    default_dir: Option<String>,
+    contents: String,
+    encoding: String,
+) -> Result<Option<FileMeta>, String> {
+    blocking(move || {
+        let mut builder = app
+            .dialog()
+            .file()
+            .set_file_name(&default_name)
+            .add_filter("Text", &["txt"])
+            .add_filter("Markdown", &["md"]);
+        if let Some(dir) = default_dir.as_deref().filter(|dir| Path::new(dir).is_dir()) {
+            builder = builder.set_directory(dir);
+        }
+        let Some(file) = builder.blocking_save_file() else {
+            return Ok(None);
+        };
+        let path = file.into_path().map_err(|error| error.to_string())?;
+        let allowed = app.state::<AllowedPaths>();
+        paths::save_new_text_file(&path, &contents, &encoding, &allowed).map(Some)
     })
     .await
 }

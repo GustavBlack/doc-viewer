@@ -5,7 +5,7 @@ test.describe('Doc Viewer shell', () => {
     await page.goto('/');
 
     await expect(page.getByRole('heading', { name: 'A quiet place to read.' })).toBeVisible();
-    await expect(page.getByText('Read-only by design.')).toBeVisible();
+    await expect(page.getByText('Read-only by default.')).toBeVisible();
 
     await page.getByTitle('Change theme').click();
     const picker = page.getByRole('dialog', { name: 'Theme picker' });

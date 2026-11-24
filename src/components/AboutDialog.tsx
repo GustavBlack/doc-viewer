@@ -53,14 +53,15 @@ export default function AboutDialog() {
               Version {APP_VERSION}
               {preRelease ? ' · Preview release' : ''}
             </p>
-            <p className="about-tagline">A fast, beautiful, read-only document viewer for Windows.</p>
+            <p className="about-tagline">A fast, beautiful document viewer for Windows.</p>
           </div>
         </div>
 
         <p className="about-copy">
           Doc Viewer opens Markdown, Word, spreadsheets, PDF, e-books, notebooks, XML, HTML, images, text, and
-          code in a calm reading room. It never edits, never uploads, and never phones home. Your reading
-          positions, highlights, and themes stay on this computer.
+          code in a calm reading room. Plain text and Markdown files can be edited in place when you choose;
+          everything else stays read-only. It never uploads and never phones home. Your reading positions,
+          highlights, and themes stay on this computer.
         </p>
 
         <div className="about-facts">

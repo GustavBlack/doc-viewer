@@ -1,14 +1,16 @@
 # Working on Doc Viewer
 
 Rules for anyone changing this repository, human or automated. They exist to
-keep three promises: Doc Viewer is read-only, offline, and permissively
+keep three promises: Doc Viewer is viewer-first, offline, and permissively
 licensed.
 
 ## Product invariants
 
-- **Read-only.** No command writes to a document. The only writes are app data
-  (settings, history, themes) and exports to a path the user picks in a dialog
-  that Rust shows. Do not add save-back, rename, delete, or in-place edits.
+- **Viewer-first, read-only by default.** No command writes to a document
+  unless the user explicitly entered edit mode for a `.txt` or `.md` file and
+  chose Save. The only other writes are app data (settings, history, themes)
+  and exports to a path the user picks in a dialog that Rust shows. Do not add
+  save-back for any other format, rename, delete, or in-place edits.
 - **Offline.** No telemetry, no update checks, no remote fonts or images. The
   CSP allows only the app's own origin and IPC. Remote images in documents are
   replaced by a placeholder with an explicit "Open in browser" button.

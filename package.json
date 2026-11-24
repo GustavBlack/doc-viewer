@@ -1,8 +1,8 @@
 {
   "name": "doc-viewer",
   "private": true,
-  "version": "0.2.0",
-  "description": "A fast, beautiful, read-only document viewer for Windows.",
+  "version": "0.2.1",
+  "description": "A fast, beautiful document viewer for Windows, with light editing for text and Markdown.",
   "license": "MIT",
   "author": "Gustav Rlo",
   "repository": {

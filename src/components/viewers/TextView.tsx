@@ -51,7 +51,12 @@ export default function TextView(props: TextViewProps) {
   useEffect(() => {
     let cancelled = false;
     setLoaded(null);
-    const load = loadText ?? (() => platform.readDocumentText(pane.file, pane.encoding));
+    const load =
+      loadText ??
+      (() =>
+        pane.draft !== null
+          ? Promise.resolve({ text: pane.draft, encoding: pane.encoding ?? pane.detectedEncoding ?? 'utf-8' })
+          : platform.readDocumentText(pane.file, pane.encoding));
     void load()
       .then(({ text, encoding }) => {
         if (cancelled) return;
@@ -72,7 +77,7 @@ export default function TextView(props: TextViewProps) {
     return () => {
       cancelled = true;
     };
-  }, [pane.file, pane.reloadNonce, pane.encoding, loadText]);
+  }, [pane.file, pane.reloadNonce, pane.encoding, pane.draft, pane.detectedEncoding, loadText]);
 
   if (!loaded) return <ViewerSkeleton kind={pane.file.kind} />;
 

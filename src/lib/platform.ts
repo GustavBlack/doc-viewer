@@ -6,6 +6,7 @@ import {
   LogicalPosition,
   LogicalSize,
   ProgressBarStatus,
+  type CloseRequestedEvent,
 } from '@tauri-apps/api/window';
 import { openUrl, revealItemInDir } from '@tauri-apps/plugin-opener';
 
@@ -230,6 +231,47 @@ export async function readDocumentAsset(file: DocFile, relative: string): Promis
   if (!IS_TAURI || file.webFile) throw new Error('Local images load in the desktop app.');
   const buffer = await invoke<ArrayBuffer>('read_document_asset', { document: file.path, relative });
   return new Uint8Array(buffer);
+}
+
+/* ---------------------------------------------------------------------------
+   Editing .txt and .md (the save dialog lives in Rust)
+   ------------------------------------------------------------------------- */
+
+/** Save an existing text document back to its path, keeping its encoding. */
+export async function saveDocumentText(file: DocFile, contents: string, encoding: string): Promise<DocFile> {
+  if (IS_TAURI) {
+    return toDocFile(await invoke<FileMetaLike>('save_document_text', { path: file.path, contents, encoding }));
+  }
+  // Browser preview: keep the edit in memory so the round-trip can be tested.
+  return { ...file, size: contents.length, modified: Date.now() };
+}
+
+/** First save of an in-memory text file; Rust shows the save dialog. */
+export async function saveNewTextDocument(
+  defaultName: string,
+  defaultDir: string | null,
+  contents: string,
+  encoding: string,
+): Promise<DocFile | null> {
+  if (IS_TAURI) {
+    const meta = await invoke<FileMetaLike | null>('save_new_text_document', {
+      defaultName,
+      defaultDir,
+      contents,
+      encoding,
+    });
+    return meta ? toDocFile(meta) : null;
+  }
+  // Browser preview: create a virtual file; the editor keeps the text in memory.
+  return {
+    path: `web://${defaultName}`,
+    name: defaultName,
+    ext: extensionOf(defaultName),
+    size: contents.length,
+    modified: Date.now(),
+    key: webFileKey(defaultName, contents.length, Date.now()),
+    kind: 'text',
+  };
 }
 
 /* ---------------------------------------------------------------------------
@@ -508,6 +550,23 @@ export async function windowToggleMaximize(): Promise<void> {
 
 export async function windowClose(): Promise<void> {
   if (IS_TAURI) await getCurrentWindow().close();
+}
+
+/**
+ * Force the window closed without another close-requested round trip. Once a
+ * JS close-requested listener exists, Tauri never closes the window on its
+ * own, so confirming the unsaved prompt must destroy the window.
+ */
+export async function destroyWindow(): Promise<void> {
+  if (IS_TAURI) await getCurrentWindow().destroy();
+}
+
+/** Intercept the window close button, Alt+F4, and the Quit menu. */
+export async function onCloseRequested(
+  callback: (event: CloseRequestedEvent) => void | Promise<void>,
+): Promise<() => void> {
+  if (!IS_TAURI) return () => {};
+  return getCurrentWindow().onCloseRequested(callback);
 }
 
 export async function windowIsMaximized(): Promise<boolean> {

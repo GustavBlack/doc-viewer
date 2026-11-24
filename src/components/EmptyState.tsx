@@ -1,4 +1,4 @@
-import { ArrowCounterClockwise, ArrowRight, ClockCounterClockwise, FolderOpen, Keyboard, Trash, Warning } from './ui/icons';
+import { ArrowCounterClockwise, ArrowRight, ClockCounterClockwise, FolderOpen, Keyboard, NotePencil, Trash, Warning } from './ui/icons';
 import { useEffect, useState } from 'react';
 
 import { KIND_LABELS } from '../lib/defaults';
@@ -83,12 +83,16 @@ export default function EmptyState() {
         <p className="empty-kicker">Doc Viewer</p>
         <h1>A quiet place to read.</h1>
         <p className="empty-lede">
-          Open a document and it appears here in a calm, themed reading room. No editing, no toolbars, no waiting.
+          Open a document and it appears here in a calm, themed reading room. No clutter, no toolbars, no waiting.
         </p>
         <div className="empty-actions">
           <button type="button" className="button button-primary button-large" onClick={() => void useAppStore.getState().pickAndOpen()}>
             <FolderOpen size={17} />
             Open a document
+          </button>
+          <button type="button" className="button button-large" onClick={() => useAppStore.getState().newTextFile()}>
+            <NotePencil size={17} />
+            New text file
           </button>
           {lastSession.length > 0 && platform.IS_TAURI && (
             <button type="button" className="button button-large" onClick={() => void useAppStore.getState().reopenLastSession()}>
@@ -143,7 +147,7 @@ export default function EmptyState() {
               </span>
             ))}
           </div>
-          <p className="empty-formats-note">Read-only by design. Doc Viewer never writes to your documents.</p>
+          <p className="empty-formats-note">Read-only by default. Plain text and Markdown can be edited when you choose.</p>
         </section>
       </div>
     </div>

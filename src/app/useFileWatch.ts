@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 
 import { t } from '../i18n';
+import { isNewFile } from '../lib/files';
 import * as platform from '../lib/platform';
 import type { DocFile, Pane } from '../lib/types';
 import { useAppStore } from '../store/appStore';
@@ -28,7 +29,9 @@ export function useFileWatch(): void {
       if (busy || !document.hasFocus()) return;
       busy = true;
       try {
-        const panes = useAppStore.getState().panes.filter((pane) => !pane.file.path.startsWith('web://'));
+        const panes = useAppStore
+          .getState()
+          .panes.filter((pane) => !pane.editing && !pane.file.path.startsWith('web://') && !isNewFile(pane.file));
         await Promise.all(panes.map((pane) => checkPane(pane)));
       } finally {
         busy = false;

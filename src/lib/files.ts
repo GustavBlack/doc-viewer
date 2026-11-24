@@ -1,7 +1,42 @@
 import { kindForExtension, kindForFileName } from './formats';
-import type { DocKind } from './types';
+import type { DocFile, DocKind } from './types';
+import { uid } from './utils';
 
 export { kindForExtension } from './formats';
+
+/** Path prefix for a document that exists only in memory until its first save. */
+export const NEW_FILE_PREFIX = 'new://';
+export const NEW_TEXT_FILE_NAME = 'Text file.txt';
+
+/** Only .txt and .md files get the inline editor. */
+export function isEditableFile(file: DocFile): boolean {
+  return file.ext === 'txt' || file.ext === 'md';
+}
+
+/** True until a new text file has been saved to disk. */
+export function isNewFile(file: DocFile): boolean {
+  return file.path.startsWith(NEW_FILE_PREFIX);
+}
+
+/** An empty in-memory TXT document, opened straight into edit mode. */
+export function newTextFile(): DocFile {
+  return {
+    path: `${NEW_FILE_PREFIX}${NEW_TEXT_FILE_NAME}`,
+    name: NEW_TEXT_FILE_NAME,
+    ext: 'txt',
+    size: 0,
+    modified: Date.now(),
+    key: uid(),
+    kind: 'text',
+  };
+}
+
+/** The full folder path, used as the save dialog's starting folder. */
+export function folderOf(path: string): string {
+  const clean = displayPath(path);
+  const index = Math.max(clean.lastIndexOf('\\'), clean.lastIndexOf('/'));
+  return index > 0 ? clean.slice(0, index) : '';
+}
 
 export function extensionOf(name: string): string {
   const index = name.lastIndexOf('.');

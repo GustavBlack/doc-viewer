@@ -3,10 +3,15 @@ import { describe, expect, it } from 'vitest';
 import {
   displayPath,
   extensionOf,
+  folderOf,
   formatRelativeTime,
   groupForKind,
+  isEditableFile,
+  isNewFile,
   kindForExtension,
   kindForName,
+  NEW_TEXT_FILE_NAME,
+  newTextFile,
   parentFolder,
   readingMinutes,
   textStats,
@@ -14,6 +19,9 @@ import {
   wordCount,
 } from './files';
 import { ASSOCIATED_EXTENSIONS, KIND_ORDER, SUPPORTED_EXTENSIONS, extensionsForKind } from './formats';
+import type { DocFile } from './types';
+
+const withExt = (ext: string): DocFile => ({ ext } as DocFile);
 
 describe('extension mapping', () => {
   it('maps common formats case-insensitively', () => {
@@ -84,5 +92,32 @@ describe('formatting', () => {
     const key = webFileKey('a.md', 10, 5);
     expect(key).toHaveLength(32);
     expect(webFileKey('A.MD', 10, 5)).toBe(key);
+  });
+
+  it('finds the full folder for the save dialog', () => {
+    expect(folderOf(String.raw`D:\docs\guide\a.md`)).toBe(String.raw`D:\docs\guide`);
+    expect(folderOf(String.raw`\\?\D:\docs\a.md`)).toBe(String.raw`D:\docs`);
+    expect(folderOf('a.md')).toBe('');
+  });
+});
+
+describe('inline editing', () => {
+  it('offers the editor only for .txt and .md', () => {
+    expect(isEditableFile(withExt('txt'))).toBe(true);
+    expect(isEditableFile(withExt('md'))).toBe(true);
+    expect(isEditableFile(withExt('markdown'))).toBe(false);
+    expect(isEditableFile(withExt('log'))).toBe(false);
+    expect(isEditableFile(withExt('pdf'))).toBe(false);
+  });
+
+  it('creates an in-memory text file with the Notepad name', () => {
+    const file = newTextFile();
+    expect(file.name).toBe(NEW_TEXT_FILE_NAME);
+    expect(file.ext).toBe('txt');
+    expect(file.kind).toBe('text');
+    expect(file.size).toBe(0);
+    expect(isNewFile(file)).toBe(true);
+    expect(file.key).toHaveLength(36);
+    expect(isNewFile({ ...file, path: String.raw`D:\docs\a.txt` })).toBe(false);
   });
 });

@@ -9,7 +9,8 @@ import {
   SUGGESTED_THEME_PAIRINGS,
 } from '../lib/defaults';
 import { getDocAdapter } from '../lib/docRegistry';
-import { displayPath, groupForKind } from '../lib/files';
+import { applyLineEnding, type LineEnding } from '../lib/editor';
+import { displayPath, folderOf, groupForKind, isEditableFile, isNewFile, newTextFile as makeNewTextFile } from '../lib/files';
 import * as platform from '../lib/platform';
 import { effectivePrefs } from '../lib/prefs';
 import { findTheme, loadBuiltinThemes, parseThemeCss, sanitizeThemeCss } from '../lib/themes';
@@ -27,6 +28,7 @@ import type {
   ThemeDef,
   ToastAction,
   ToastMessage,
+  UnsavedPrompt,
 } from '../lib/types';
 import { clamp, debounce, uid } from '../lib/utils';
 
@@ -49,6 +51,7 @@ interface AppStore {
   themeWarnings: string[];
   lastHighlightColor: HighlightColor;
   systemDark: boolean;
+  unsavedPrompt: UnsavedPrompt | null;
 
   init(): Promise<void>;
   openFiles(files: DocFile[]): Promise<void>;
@@ -61,6 +64,14 @@ interface AppStore {
   reopenLastSession(): Promise<void>;
   reportFailures(failures: platform.OpenFailure[]): void;
   closePane(id: string): Promise<void>;
+  requestClosePane(id: string): Promise<void>;
+  requestCloseApp(): void;
+  resolveUnsavedPrompt(action: 'save' | 'discard' | 'cancel'): Promise<void>;
+  hasUnsavedChanges(): boolean;
+  newTextFile(): void;
+  toggleEdit(id: string): void;
+  setDraft(id: string, draft: string, dirty: boolean): void;
+  savePane(id: string): Promise<boolean>;
   setActive(id: string): void;
   setPaneTheme(id: string, themeId: string): void;
   updatePane(id: string, patch: Partial<Pane>): void;
@@ -102,6 +113,7 @@ const SESSION_KEY = 'session';
 
 const historyTimers = new Map<string, ReturnType<typeof setTimeout>>();
 const toastTimers = new Map<string, ReturnType<typeof setTimeout>>();
+const savingPanes = new Set<string>();
 
 function validThemeId(id: string | undefined | null, themes: ThemeDef[]): string {
   if (id && themes.some((theme) => theme.meta.id === id)) return id;
@@ -182,6 +194,10 @@ function makePane(file: DocFile, themeId: string, history: HistoryRecord | null)
     id: uid(),
     file,
     themeId,
+    editing: false,
+    dirty: false,
+    draft: null,
+    lineEnding: null,
     outlineOpen: history?.outlineOpen ?? defaultOutlineOpen(file.kind),
     outlineTouched: typeof history?.outlineOpen === 'boolean',
     highlightsOpen: false,
@@ -204,6 +220,19 @@ function makePane(file: DocFile, themeId: string, history: HistoryRecord | null)
     detectedEncoding: null,
     changedOnDisk: null,
   };
+}
+
+/** A new file is unsaved even before its first keystroke. */
+function isUnsaved(pane: Pane): boolean {
+  return pane.dirty || isNewFile(pane.file);
+}
+
+/** The folder the save dialog opens in: an open document, then the last recent file. */
+function defaultSaveFolder(state: AppStore): string | null {
+  const open = state.panes.find((pane) => !isNewFile(pane.file) && !pane.file.path.startsWith('web://'));
+  if (open) return folderOf(open.file.path);
+  const recent = state.recent.find((entry) => !entry.path.startsWith('web://'));
+  return recent ? folderOf(recent.path) : null;
 }
 
 /** Live scroll position comes from the viewer, not from React state (P8). */
@@ -287,10 +316,15 @@ export const useAppStore = create<AppStore>((set, get) => {
   };
 
   const rememberSession = () => {
-    persistSession(get().panes.map((pane) => pane.file.path).filter((path) => !path.startsWith('web://')));
+    persistSession(
+      get()
+        .panes.filter((pane) => !pane.file.path.startsWith('web://') && !isNewFile(pane.file))
+        .map((pane) => pane.file.path),
+    );
   };
 
   const addRecent = (file: DocFile) => {
+    if (isNewFile(file)) return;
     const state = get();
     const previous = state.recent.find((item) => item.path.toLowerCase() === file.path.toLowerCase());
     const entry: RecentEntry = {
@@ -351,6 +385,7 @@ export const useAppStore = create<AppStore>((set, get) => {
     systemDark: typeof window.matchMedia === 'function'
       ? window.matchMedia('(prefers-color-scheme: dark)').matches
       : true,
+    unsavedPrompt: null,
 
     async init() {
       if (get().ready) return;
@@ -548,20 +583,236 @@ export const useAppStore = create<AppStore>((set, get) => {
       if (index < 0) return;
       const pane = state.panes[index];
 
-      const progress = liveScrollRatio(pane);
-      const recent = state.recent.map((item) =>
-        item.path === pane.file.path ? { ...item, progress } : item,
-      );
-      set({ recent });
-      persistRecent(recent);
-
-      await flushHistory(id);
+      // An in-memory new file has no history record and no recent entry.
+      if (!isNewFile(pane.file)) {
+        const progress = liveScrollRatio(pane);
+        const recent = state.recent.map((item) =>
+          item.path === pane.file.path ? { ...item, progress } : item,
+        );
+        set({ recent });
+        persistRecent(recent);
+        await flushHistory(id);
+      }
 
       const panes = get().panes.filter((item) => item.id !== id);
       let activeId = get().activeId;
       if (activeId === id) activeId = panes[Math.min(index, panes.length - 1)]?.id ?? null;
       set({ panes, activeId });
       rememberSession();
+    },
+
+    async requestClosePane(id) {
+      const pane = get().panes.find((item) => item.id === id);
+      if (!pane) return;
+      if (isUnsaved(pane)) {
+        set({ unsavedPrompt: { intent: 'close-pane', paneId: id }, dialog: null, dialogTab: null });
+        return;
+      }
+      await get().closePane(id);
+    },
+
+    requestCloseApp() {
+      const state = get();
+      if (state.unsavedPrompt) return;
+      if (!state.hasUnsavedChanges()) {
+        void platform.destroyWindow();
+        return;
+      }
+      set({ unsavedPrompt: { intent: 'close-app', paneId: null }, dialog: null, dialogTab: null });
+    },
+
+    async resolveUnsavedPrompt(action) {
+      const prompt = get().unsavedPrompt;
+      if (!prompt) return;
+
+      if (action === 'cancel') {
+        set({ unsavedPrompt: null });
+        return;
+      }
+
+      if (prompt.intent === 'leave-edit') {
+        const pane = get().panes.find((item) => item.id === prompt.paneId);
+        if (!pane) {
+          set({ unsavedPrompt: null });
+          return;
+        }
+        if (action === 'save') {
+          const saved = await get().savePane(pane.id);
+          if (!saved) return;
+        }
+        const current = get().panes.find((item) => item.id === pane.id);
+        if (!current) {
+          set({ unsavedPrompt: null });
+          return;
+        }
+        set({ unsavedPrompt: null });
+        const discardNew = action === 'discard' && isNewFile(current.file);
+        get().updatePane(pane.id, {
+          editing: false,
+          dirty: false,
+          draft: action === 'save' ? current.draft : discardNew ? '' : null,
+          lineEnding: action === 'save' || discardNew ? current.lineEnding : null,
+          loading: true,
+          error: null,
+          reloadNonce: current.reloadNonce + 1,
+        });
+        return;
+      }
+
+      if (prompt.intent === 'close-pane') {
+        const pane = get().panes.find((item) => item.id === prompt.paneId);
+        if (!pane) {
+          set({ unsavedPrompt: null });
+          return;
+        }
+        if (action === 'save') {
+          const saved = await get().savePane(pane.id);
+          if (!saved) return;
+        }
+        set({ unsavedPrompt: null });
+        await get().closePane(pane.id);
+        return;
+      }
+
+      if (prompt.intent === 'close-app') {
+        if (action === 'save') {
+          const unsaved = get().panes.filter(isUnsaved);
+          for (const pane of unsaved) {
+            const saved = await get().savePane(pane.id);
+            if (!saved) return;
+          }
+        }
+        set({ unsavedPrompt: null });
+        void platform.destroyWindow();
+      }
+    },
+
+    hasUnsavedChanges() {
+      return get().panes.some(isUnsaved);
+    },
+
+    newTextFile() {
+      const state = get();
+      const file = makeNewTextFile();
+      const themeId = validThemeId(
+        state.settings.extensionThemes[groupForKind(file.kind)] ?? selectDefaultTheme(state).meta.id,
+        state.themes,
+      );
+      const pane: Pane = {
+        id: uid(),
+        file,
+        themeId,
+        editing: true,
+        dirty: true,
+        draft: '',
+        lineEnding: '\r\n',
+        outlineOpen: false,
+        outlineTouched: false,
+        highlightsOpen: false,
+        findOpen: false,
+        findNonce: 0,
+        findSeed: '',
+        highlights: [],
+        outline: [],
+        stats: { words: 0, minutes: 1 },
+        scrollRatio: 0,
+        zoom: 1,
+        zoomMode: 'fit-width',
+        pdfPage: 1,
+        reloadNonce: 0,
+        loading: false,
+        error: null,
+        viewMode: null,
+        wrapLines: false,
+        encoding: 'utf-8',
+        detectedEncoding: 'utf-8',
+        changedOnDisk: null,
+      };
+      set({ panes: [...state.panes, pane], activeId: pane.id, dialog: null, dialogTab: null });
+      void platform.growWindowForPanes(get().panes.length);
+    },
+
+    toggleEdit(id) {
+      const state = get();
+      const pane = state.panes.find((item) => item.id === id);
+      if (!pane || !isEditableFile(pane.file)) return;
+
+      if (pane.editing) {
+        if (isUnsaved(pane)) {
+          set({ unsavedPrompt: { intent: 'leave-edit', paneId: id }, dialog: null, dialogTab: null });
+          return;
+        }
+        get().updatePane(id, {
+          editing: false,
+          dirty: false,
+          draft: pane.draft,
+          lineEnding: pane.lineEnding,
+          loading: true,
+          error: null,
+          reloadNonce: pane.reloadNonce + 1,
+        });
+        return;
+      }
+
+      get().updatePane(id, {
+        editing: true,
+        dirty: isNewFile(pane.file),
+        loading: true,
+        error: null,
+      });
+    },
+
+    setDraft(id, draft, dirty) {
+      const pane = get().panes.find((item) => item.id === id);
+      if (!pane) return;
+      if (pane.draft === draft && pane.dirty === dirty) return;
+      set({ panes: get().panes.map((item) => (item.id === id ? { ...item, draft, dirty } : item)) });
+    },
+
+    async savePane(id) {
+      const state = get();
+      const pane = state.panes.find((item) => item.id === id);
+      if (!pane || !isEditableFile(pane.file)) return false;
+      if (!isUnsaved(pane)) return true;
+      if (savingPanes.has(id)) return false;
+
+      const text = pane.draft ?? '';
+      const lineEnding = (pane.lineEnding ?? '\r\n') as LineEnding;
+      const contents = applyLineEnding(text, lineEnding);
+      const encoding = pane.encoding ?? pane.detectedEncoding ?? 'utf-8';
+
+      savingPanes.add(id);
+      try {
+        const file = isNewFile(pane.file)
+          ? await platform.saveNewTextDocument(pane.file.name, defaultSaveFolder(get()), contents, encoding)
+          : await platform.saveDocumentText(pane.file, contents, encoding);
+        if (!file) return false;
+
+        const current = get().panes.find((item) => item.id === id);
+        if (!current) return false;
+
+        get().updatePane(id, {
+          file,
+          draft: text,
+          dirty: false,
+          lineEnding,
+          encoding,
+          detectedEncoding: encoding,
+          changedOnDisk: null,
+          error: null,
+          loading: false,
+        });
+        addRecent(file);
+        scheduleHistory(id);
+        rememberSession();
+        get().toast(`Saved ${file.name}.`, 'success');
+        return true;
+      } catch (error) {
+        get().toast((error as Error).message || String(error), 'error');
+        return false;
+      } finally {
+        savingPanes.delete(id);
+      }
     },
 
     setActive(id) {
@@ -607,6 +858,10 @@ export const useAppStore = create<AppStore>((set, get) => {
     reloadPane(id) {
       const pane = get().panes.find((item) => item.id === id);
       if (!pane) return;
+      if (pane.editing && isUnsaved(pane)) {
+        get().toast('Save or discard your changes before reloading the document.', 'info');
+        return;
+      }
       const scrollRatio = liveScrollRatio(pane);
       const apply = (file: DocFile) => {
         const current = get().panes.find((item) => item.id === id);
@@ -617,6 +872,10 @@ export const useAppStore = create<AppStore>((set, get) => {
           loading: true,
           error: null,
           changedOnDisk: null,
+          editing: false,
+          dirty: false,
+          draft: null,
+          lineEnding: null,
           reloadNonce: current.reloadNonce + 1,
         });
       };

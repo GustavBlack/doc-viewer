@@ -7,6 +7,7 @@ import EmptyState from './components/EmptyState';
 import PaneGrid from './components/PaneGrid';
 import TitleBar from './components/TitleBar';
 import Toasts from './components/Toasts';
+import UnsavedChangesDialog from './components/UnsavedChangesDialog';
 import * as platform from './lib/platform';
 import { applyThemeVars } from './lib/themes';
 import { selectActivePane, selectShellTheme, useAppStore } from './store/appStore';
@@ -98,6 +99,35 @@ export default function App() {
     return () => unlisten?.();
   }, []);
 
+  // Closing the window with unsaved edits asks Save / Discard / Cancel.
+  // Without unsaved edits the wrapper completes the close itself.
+  useEffect(() => {
+    let unlisten: (() => void) | undefined;
+    void platform
+      .onCloseRequested((event) => {
+        const state = useAppStore.getState();
+        if (!state.hasUnsavedChanges()) return;
+        event.preventDefault();
+        state.requestCloseApp();
+      })
+      .then((cleanup) => {
+        unlisten = cleanup;
+      });
+    return () => unlisten?.();
+  }, []);
+
+  // The browser preview gets the same warning through the browser's own prompt.
+  useEffect(() => {
+    if (platform.IS_TAURI) return;
+    const onBeforeUnload = (event: BeforeUnloadEvent) => {
+      if (!useAppStore.getState().hasUnsavedChanges()) return;
+      event.preventDefault();
+      event.returnValue = '';
+    };
+    window.addEventListener('beforeunload', onBeforeUnload);
+    return () => window.removeEventListener('beforeunload', onBeforeUnload);
+  }, []);
+
   useEffect(() => {
     window.addEventListener('keydown', handleGlobalKey);
     return () => window.removeEventListener('keydown', handleGlobalKey);
@@ -151,6 +181,7 @@ export default function App() {
         {dialog === 'shortcuts' && <ShortcutsDialog />}
         {dialog === 'licenses' && <LicensesDialog />}
       </Suspense>
+      <UnsavedChangesDialog />
     </div>
   );
 }

@@ -154,6 +154,14 @@ export interface Pane {
   id: string;
   file: DocFile;
   themeId: string;
+  /** Inline editor is open for a .txt or .md file. */
+  editing: boolean;
+  /** The editor text differs from the last loaded or saved version. */
+  dirty: boolean;
+  /** LF-normalized editor text; also the content of an unsaved new file. */
+  draft: string | null;
+  /** The file's original line ending, restored on save. */
+  lineEnding: string | null;
   outlineOpen: boolean;
   highlightsOpen: boolean;
   findOpen: boolean;
@@ -230,6 +238,13 @@ export interface StorageInfo {
   history_count: number;
   theme_count: number;
   bytes: number;
+}
+
+export type UnsavedIntent = 'leave-edit' | 'close-pane' | 'close-app';
+
+export interface UnsavedPrompt {
+  intent: UnsavedIntent;
+  paneId: string | null;
 }
 
 export interface DocxPageInfo {

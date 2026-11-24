@@ -1,8 +1,9 @@
 # Contributing to Doc Viewer
 
-Thanks for helping improve Doc Viewer. This project is a read-only viewer, and
-that constraint shapes every contribution. Read `AGENTS.md` first; it contains
-the architecture rules, licensing policy, and attribution requirements.
+Thanks for helping improve Doc Viewer. This project is viewer-first and
+read-only by default; the only exception is the explicit inline editor for
+`.txt` and `.md` files. Read `AGENTS.md` first; it contains the architecture
+rules, licensing policy, and attribution requirements.
 
 ## Development setup
 
@@ -37,8 +38,9 @@ the architecture rules, licensing policy, and attribution requirements.
 - Rust must pass `cargo check` and `cargo clippy` in `src-tauri/`.
 - Use the existing design tokens and Phosphor icons. Do not add a second UI or
   icon library.
-- Respect the read-only invariant: no document writes, no save-back, no editing
-  surface.
+- Respect the viewer-first invariant: no document writes except the explicit
+  `.txt`/`.md` editor, no save-back for other formats, no editing surface for
+  other formats.
 - Respect the offline invariant: no telemetry, analytics, remote fonts, remote
   CSS, or automatic network requests.
 - Add unit tests for new pure logic and a Playwright smoke assertion for new UI
@@ -74,7 +76,7 @@ responsible for the correctness, security, and licensing of the contribution.
 
 ## Pull request checklist
 
-- [ ] The change is read-only and offline.
+- [ ] The change is viewer-first (editing only `.txt`/`.md`) and offline.
 - [ ] `npm run verify` passes.
 - [ ] `cargo check` and `cargo clippy` pass for Rust changes.
 - [ ] New dependencies are license-checked and reflected in the notices file.

@@ -1621,6 +1621,161 @@ mark.dv-hl[data-hl-color='violet'] {
 }
 
 /* --------------------------------------------------------------------------
+   Inline editing for .txt and .md (0.2.1)
+   -------------------------------------------------------------------------- */
+
+.edit-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 24px;
+  padding: 0 8px;
+  border: 1px solid transparent;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--dv-text-secondary, #a99e98);
+  font-size: var(--ui-text-xs);
+  line-height: 1;
+  cursor: pointer;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 140ms ease, background 90ms ease, color 90ms ease, border-color 90ms ease;
+}
+
+.edit-toggle.is-revealed,
+.edit-toggle.is-editing,
+.edit-toggle:focus-visible {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.edit-toggle:hover {
+  background: var(--dv-surface, #1f201f);
+  color: var(--dv-text, #d8d0cb);
+}
+
+.edit-toggle.is-editing {
+  border-color: color-mix(in srgb, var(--dv-accent, #c99a6b) 40%, transparent);
+  background: color-mix(in srgb, var(--dv-accent, #c99a6b) 14%, transparent);
+  color: var(--dv-accent, #c99a6b);
+}
+
+.status-readonly.is-editing {
+  border-color: color-mix(in srgb, var(--dv-accent, #c99a6b) 45%, transparent);
+  color: var(--dv-accent, #c99a6b);
+}
+
+.status-readonly.is-dirty {
+  border-color: color-mix(in srgb, var(--ui-warning) 55%, transparent);
+  color: var(--ui-warning);
+}
+
+.text-editor {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  background: var(--dv-bg, #121212);
+}
+
+.text-editor-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 0 0 auto;
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--dv-border, #2a2c2a);
+  background: var(--dv-bg-alt, #131514);
+  color: var(--dv-text-secondary, #a99e98);
+  font-size: var(--ui-text-sm);
+}
+
+.text-editor-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--dv-text, #d8d0cb);
+  font-weight: 600;
+}
+
+.text-editor-state {
+  flex: 0 0 auto;
+  color: var(--dv-text-tertiary, #726b68);
+  font-size: var(--ui-text-xs);
+}
+
+.text-editor-state.is-dirty {
+  color: var(--ui-warning);
+}
+
+.text-editor-spacer {
+  flex: 1;
+}
+
+.text-editor-hint {
+  flex: 0 0 auto;
+  color: var(--dv-text-tertiary, #726b68);
+  font-size: var(--ui-text-xs);
+}
+
+.text-editor-bar .button {
+  padding: 4px 9px;
+  font-size: var(--ui-text-sm);
+}
+
+.text-editor-area {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  padding: 16px 20px;
+  border: 0;
+  background: var(--dv-bg, #121212);
+  color: var(--dv-text, #d8d0cb);
+  font-family: var(--dv-font-mono, "JetBrains Mono Variable", Consolas, monospace);
+  font-size: var(--ui-text-md);
+  line-height: 1.65;
+  tab-size: 4;
+  resize: none;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+}
+
+.text-editor-area:focus-visible {
+  outline-offset: -2px;
+}
+
+.unsaved-modal {
+  width: min(480px, 100%);
+}
+
+.unsaved-body {
+  padding: 18px 20px 20px;
+}
+
+.unsaved-message {
+  margin: 0 0 14px;
+  color: var(--dv-text, #d8d0cb);
+  font-size: var(--ui-text-md);
+  line-height: 1.6;
+}
+
+.unsaved-list {
+  margin: 0 0 16px;
+  padding-left: 20px;
+  color: var(--dv-text-secondary, #a99e98);
+  font-size: var(--ui-text-sm);
+  line-height: 1.6;
+}
+
+.unsaved-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+/* --------------------------------------------------------------------------
    System settings (O7)
    -------------------------------------------------------------------------- */
 
@@ -1673,6 +1828,7 @@ mark.dv-hl[data-hl-color='violet'] {
   .highlights-panel,
   .highlight-fab,
   .text-toolbar,
+  .text-editor-bar,
   .xml-toolbar,
   .pdf-toolbar,
   .code-copy,

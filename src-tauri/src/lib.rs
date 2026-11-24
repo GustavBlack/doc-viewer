@@ -55,6 +55,8 @@ pub fn run() {
             commands::read_file_range,
             commands::detect_text_encoding,
             commands::read_document_asset,
+            commands::save_document_text,
+            commands::save_new_text_document,
             commands::parse_spreadsheet,
             commands::parse_xml,
             commands::docx_page_info,

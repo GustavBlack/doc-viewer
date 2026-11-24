@@ -1,4 +1,5 @@
 use crate::formats::formats;
+use encoding_rs::Encoding;
 use serde::Serialize;
 use sha2::{Digest, Sha256};
 use std::collections::HashSet;
@@ -16,6 +17,8 @@ pub const MAX_READ_BYTES: u64 = 256 * 1024 * 1024;
 pub const MAX_RANGE_BYTES: u64 = 8 * 1024 * 1024;
 /// Ceiling for an image or stylesheet next to a document.
 pub const MAX_ASSET_BYTES: u64 = 32 * 1024 * 1024;
+/// Ceiling for saving an edited text document.
+pub const MAX_WRITE_BYTES: usize = 32 * 1024 * 1024;
 
 const ASSET_EXTENSIONS: &[&str] = &[
     "png", "jpg", "jpeg", "gif", "webp", "bmp", "svg", "avif", "ico", "css",
@@ -258,6 +261,145 @@ pub fn read_range(path: &Path, offset: u64, length: u64) -> Result<Vec<u8>, Stri
     Ok(buffer)
 }
 
+/* ---------------------------------------------------------------------------
+   Editing .txt and .md
+   ------------------------------------------------------------------------- */
+
+/// Only .txt and .md files get the inline editor.
+pub fn editable_extension(path: &Path) -> bool {
+    matches!(extension_of(path).as_str(), "txt" | "md")
+}
+
+/// The BOM of the original file, with the encoding it belongs to.
+fn original_bom(path: &Path) -> Result<(Option<&'static Encoding>, Vec<u8>), String> {
+    let mut file = File::open(path).map_err(|error| error.to_string())?;
+    let mut head = [0u8; 4];
+    let read = file.read(&mut head).map_err(|error| error.to_string())?;
+    let head = &head[..read];
+    match Encoding::for_bom(head) {
+        Some((encoding, length)) => Ok((Some(encoding), head[..length].to_vec())),
+        None => Ok((None, Vec::new())),
+    }
+}
+
+/// Encode edited text in the file's own encoding. UTF-16 needs manual
+/// endianness handling; encoding_rs only decodes it.
+fn encode_contents(
+    contents: &str,
+    encoding: &'static Encoding,
+    bom: &[u8],
+) -> Result<Vec<u8>, String> {
+    let mut bytes = if encoding == encoding_rs::UTF_16LE {
+        let mut bytes = Vec::with_capacity(contents.len() * 2 + 2);
+        for unit in contents.encode_utf16() {
+            bytes.extend_from_slice(&unit.to_le_bytes());
+        }
+        bytes
+    } else if encoding == encoding_rs::UTF_16BE {
+        let mut bytes = Vec::with_capacity(contents.len() * 2 + 2);
+        for unit in contents.encode_utf16() {
+            bytes.extend_from_slice(&unit.to_be_bytes());
+        }
+        bytes
+    } else {
+        let (encoded, _, had_errors) = encoding.encode(contents);
+        if had_errors {
+            return Err(format!(
+                "Some characters cannot be saved in this file's encoding ({}).",
+                encoding.name()
+            ));
+        }
+        encoded.into_owned()
+    };
+
+    if !bom.is_empty() && !bytes.starts_with(bom) {
+        let mut with_bom = bom.to_vec();
+        with_bom.extend_from_slice(&bytes);
+        bytes = with_bom;
+    }
+    Ok(bytes)
+}
+
+/// Write beside the target, then rename over it, so a failed save never
+/// leaves a half-written document.
+fn write_atomic(path: &Path, bytes: &[u8]) -> Result<(), String> {
+    let parent = path
+        .parent()
+        .ok_or_else(|| "The file has no folder.".to_string())?;
+    if !parent.is_dir() {
+        return Err("The selected folder does not exist.".to_string());
+    }
+    let temp = path.with_extension(format!("dv-tmp-{}", std::process::id()));
+    fs::write(&temp, bytes).map_err(|error| error.to_string())?;
+    fs::rename(&temp, path).map_err(|error| {
+        let _ = fs::remove_file(&temp);
+        error.to_string()
+    })
+}
+
+/// Save an existing .txt or .md file back to its path.
+pub fn save_document_text(
+    path: &str,
+    contents: &str,
+    encoding_label: &str,
+    allowed: &AllowedPaths,
+) -> Result<FileMeta, String> {
+    let resolved = validate_document_path(path, allowed)?;
+    if !editable_extension(&resolved.path) {
+        return Err("Only .txt and .md files can be edited in Doc Viewer.".to_string());
+    }
+    if resolved.kind != "text" && resolved.kind != "markdown" {
+        return Err("Only plain text and Markdown files can be edited in Doc Viewer.".to_string());
+    }
+    if contents.len() > MAX_WRITE_BYTES {
+        return Err(format!(
+            "This document is too large to save ({} MB limit).",
+            MAX_WRITE_BYTES / (1024 * 1024)
+        ));
+    }
+
+    let (bom_encoding, bom) = original_bom(&resolved.path)?;
+    let encoding = Encoding::for_label(encoding_label.trim().as_bytes())
+        .or(bom_encoding)
+        .unwrap_or(encoding_rs::UTF_8);
+    let preserve_bom = bom_encoding == Some(encoding);
+    let bytes = encode_contents(contents, encoding, if preserve_bom { &bom } else { &[] })?;
+    write_atomic(&resolved.path, &bytes)?;
+    let shown = resolved.path.to_string_lossy();
+    file_meta(&shown, allowed)
+}
+
+/// First save of an in-memory text file. The caller has already shown the
+/// save dialog and chosen the path.
+pub fn save_new_text_file(
+    path: &Path,
+    contents: &str,
+    encoding_label: &str,
+    allowed: &AllowedPaths,
+) -> Result<FileMeta, String> {
+    let mut path = path.to_path_buf();
+    if extension_of(&path).is_empty() {
+        path.set_extension("txt");
+    }
+    let ext = extension_of(&path);
+    if ext != "txt" && ext != "md" {
+        return Err("New text files must use the .txt or .md extension.".to_string());
+    }
+    if contents.len() > MAX_WRITE_BYTES {
+        return Err(format!(
+            "This document is too large to save ({} MB limit).",
+            MAX_WRITE_BYTES / (1024 * 1024)
+        ));
+    }
+
+    let encoding = Encoding::for_label(encoding_label.trim().as_bytes()).unwrap_or(encoding_rs::UTF_8);
+    let bytes = encode_contents(contents, encoding, &[])?;
+    write_atomic(&path, &bytes)?;
+    allowed.allow(&path);
+    let shown = path.to_string_lossy();
+    file_meta(&shown, allowed)
+}
+
 /// How far `../` in a document may reach: the nearest ancestor (at most five
 /// levels up) that holds a `.git` folder, otherwise the document's folder.
 pub fn asset_root(folder: &Path) -> PathBuf {
@@ -480,5 +622,152 @@ pub(crate) mod tests {
         assert_eq!(a.len(), 32);
         assert_eq!(a, fingerprint(&small).unwrap());
         assert_ne!(a, fingerprint(&large).unwrap());
+    }
+
+    #[test]
+    fn saves_text_in_its_original_encoding() {
+        let dir = temp_dir("save-encoding");
+        let path = dir.join("notes.txt");
+        let (bytes, _, _) = encoding_rs::WINDOWS_1252.encode("café");
+        write(&path, &bytes);
+        let allowed = AllowedPaths::default();
+        allowed.allow(&path);
+
+        let meta = save_document_text(
+            path.to_string_lossy().as_ref(),
+            "café au lait",
+            "windows-1252",
+            &allowed,
+        )
+        .unwrap();
+        assert_eq!(meta.size, 12);
+        let saved = fs::read(&path).unwrap();
+        let (decoded, _, _) = encoding_rs::WINDOWS_1252.decode(&saved);
+        assert_eq!(decoded, "café au lait");
+        assert!(saved.contains(&0xE9));
+    }
+
+    #[test]
+    fn keeps_a_utf8_bom() {
+        let dir = temp_dir("save-bom");
+        let path = dir.join("notes.md");
+        let mut bytes = vec![0xEF, 0xBB, 0xBF];
+        bytes.extend_from_slice(b"# Title");
+        write(&path, &bytes);
+        let allowed = AllowedPaths::default();
+        allowed.allow(&path);
+
+        save_document_text(
+            path.to_string_lossy().as_ref(),
+            "# New title",
+            "utf-8",
+            &allowed,
+        )
+        .unwrap();
+        let saved = fs::read(&path).unwrap();
+        assert_eq!(&saved[..3], &[0xEF, 0xBB, 0xBF]);
+        assert_eq!(&saved[3..], b"# New title");
+    }
+
+    #[test]
+    fn keeps_utf16le() {
+        let dir = temp_dir("save-utf16");
+        let path = dir.join("notes.txt");
+        let mut bytes = vec![0xFF, 0xFE];
+        for unit in "Hello".encode_utf16() {
+            bytes.extend_from_slice(&unit.to_le_bytes());
+        }
+        write(&path, &bytes);
+        let allowed = AllowedPaths::default();
+        allowed.allow(&path);
+
+        save_document_text(
+            path.to_string_lossy().as_ref(),
+            "Hello, world",
+            "utf-16le",
+            &allowed,
+        )
+        .unwrap();
+        let saved = fs::read(&path).unwrap();
+        assert_eq!(&saved[..2], &[0xFF, 0xFE]);
+        let (decoded, _, _) = encoding_rs::UTF_16LE.decode(&saved);
+        assert_eq!(decoded, "Hello, world");
+    }
+
+    #[test]
+    fn refuses_to_edit_other_formats() {
+        let dir = temp_dir("save-pdf");
+        let path = dir.join("paper.pdf");
+        write(&path, b"%PDF-1.4");
+        let allowed = AllowedPaths::default();
+        allowed.allow(&path);
+
+        let error = save_document_text(
+            path.to_string_lossy().as_ref(),
+            "text",
+            "utf-8",
+            &allowed,
+        )
+        .unwrap_err();
+        assert!(error.contains(".txt"));
+    }
+
+    #[test]
+    fn refuses_unmappable_characters() {
+        let dir = temp_dir("save-unmappable");
+        let path = dir.join("notes.txt");
+        write(&path, b"plain");
+        let allowed = AllowedPaths::default();
+        allowed.allow(&path);
+
+        let error = save_document_text(
+            path.to_string_lossy().as_ref(),
+            "日本語",
+            "windows-1252",
+            &allowed,
+        )
+        .unwrap_err();
+        assert!(error.contains("cannot be saved"));
+    }
+
+    #[test]
+    fn refuses_oversized_saves() {
+        let dir = temp_dir("save-large");
+        let path = dir.join("notes.txt");
+        write(&path, b"small");
+        let allowed = AllowedPaths::default();
+        allowed.allow(&path);
+
+        let contents = "a".repeat(MAX_WRITE_BYTES + 1);
+        let error = save_document_text(
+            path.to_string_lossy().as_ref(),
+            &contents,
+            "utf-8",
+            &allowed,
+        )
+        .unwrap_err();
+        assert!(error.contains("too large"));
+    }
+
+    #[test]
+    fn creates_a_new_text_file() {
+        let dir = temp_dir("save-new");
+        let path = dir.join("Text file.txt");
+        let allowed = AllowedPaths::default();
+
+        let meta = save_new_text_file(&path, "Hello", "utf-8", &allowed).unwrap();
+        assert_eq!(meta.name, "Text file.txt");
+        assert_eq!(meta.kind, "text");
+        assert_eq!(fs::read(&path).unwrap(), b"Hello");
+        assert!(allowed.contains(&path));
+    }
+
+    #[test]
+    fn new_text_files_need_a_text_extension() {
+        let dir = temp_dir("save-new-ext");
+        let path = dir.join("payload.exe");
+        let error = save_new_text_file(&path, "text", "utf-8", &AllowedPaths::default())
+            .unwrap_err();
+        assert!(error.contains(".txt"));
     }
 }

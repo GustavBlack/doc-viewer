@@ -81,9 +81,19 @@ performance panel.
 6. Position, zoom, PDF page, view mode, highlights, and stats are written to
    the history record for that key.
 
-## Read-only invariant
+## Viewer-first invariant
 
-No command writes to a document. The only writes are:
+Documents are read-only by default. The only document writes are the explicit
+inline editor for `.txt` and `.md` files:
+
+- `save_document_text`: writes back to the path the pane already opened, after
+  the user entered edit mode and chose Save. Rust validates the extension and
+  kind, keeps the original encoding and BOM, and writes atomically.
+- `save_new_text_document`: the first save of an in-memory text file. Rust shows
+  the save dialog, validates the `.txt`/`.md` extension, writes atomically, and
+  adds the chosen path to the session allowlist.
+
+Every other write is app data or an export:
 
 - `store_set` / `history_put` / `history_import`: app-data JSON, validated keys
   and size caps.

@@ -1,5 +1,36 @@
 # Changelog
 
+## 0.2.1
+
+A small sub-version that adds lightweight editing without changing the reading
+experience.
+
+### Editing
+
+- `.txt` and `.md` panes get a hover-revealed **Edit** control in the top-right
+  corner. It is hidden for every other format, fades in near the corner, and
+  does not move the header layout.
+- Edit mode shows a monospace textarea over the document area. Markdown shows
+  its raw source; **Done** returns to the rendered view immediately.
+- **Save** (`Ctrl+S` or the button) writes back to the same path. The original
+  encoding, BOM, and dominant line ending are preserved, and the write is
+  atomic. No auto-linting, reformatting, or trailing-newline changes.
+- **File → New Text File** (also on the empty start screen) creates an empty
+  in-memory document named "Text file.txt", opened straight into edit mode.
+  The first save asks for a name and folder; until then nothing touches disk.
+- A dirty flag is tracked per document. Leaving edit mode, closing a pane, or
+  closing the app with unsaved changes offers **Save / Discard / Cancel**.
+  New unsaved documents are dropped only after that confirmation.
+- The status bar shows **Editing**, **Unsaved**, or **Read only**, and the
+  editor bar shows whether the document is saved.
+
+### Product wording
+
+- The app is now described as viewer-first and read-only by default, with the
+  `.txt`/`.md` editor as the only document-writing exception. `AGENTS.md`,
+  `README.md`, `CONTRIBUTING.md`, `SECURITY.md`, the architecture notes, the
+  About dialog, and the empty state were updated to match.
+
 ## 0.2.0
 
 The full review in `docs/improvement-suggestions.md` (67 items) is

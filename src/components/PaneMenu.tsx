@@ -13,7 +13,7 @@ import { useEffect, useRef, useState } from 'react';
 
 import { printPane } from '../app/actions';
 import { ENCODING_CHOICES } from '../lib/defaults';
-import { displayPath } from '../lib/files';
+import { displayPath, isNewFile } from '../lib/files';
 import { highlightsToMarkdown } from '../lib/highlightExport';
 import * as platform from '../lib/platform';
 import type { Pane } from '../lib/types';
@@ -36,7 +36,8 @@ export default function PaneMenu({ pane }: { pane: Pane }) {
   const [open, setOpen] = useState(false);
   const [encodings, setEncodings] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
-  const desktop = platform.IS_TAURI && !pane.file.webFile;
+  const isNew = isNewFile(pane.file);
+  const desktop = platform.IS_TAURI && !pane.file.webFile && !isNew;
 
   useEffect(() => {
     if (!open) return;
@@ -120,6 +121,7 @@ export default function PaneMenu({ pane }: { pane: Pane }) {
                 type="button"
                 role="menuitem"
                 className="pane-menu-item"
+                disabled={isNew}
                 onClick={run(() =>
                   void navigator.clipboard.writeText(displayPath(pane.file.path)).then(
                     () => useAppStore.getState().toast('File path copied.', 'success'),
@@ -132,7 +134,7 @@ export default function PaneMenu({ pane }: { pane: Pane }) {
               </button>
               <div className="pane-menu-separator" />
               {TEXT_KINDS.has(pane.file.kind) && (
-                <button type="button" role="menuitem" className="pane-menu-item" onClick={() => setEncodings(true)}>
+                <button type="button" role="menuitem" className="pane-menu-item" disabled={pane.editing || isNew} onClick={() => setEncodings(true)}>
                   <TextT size={15} />
                   Reopen with Encoding…
                 </button>
@@ -141,16 +143,16 @@ export default function PaneMenu({ pane }: { pane: Pane }) {
                 <DownloadSimple size={15} />
                 Export Highlights…
               </button>
-              <button type="button" role="menuitem" className="pane-menu-item" onClick={run(() => printPane(pane.id))}>
+              <button type="button" role="menuitem" className="pane-menu-item" disabled={pane.editing} onClick={run(() => printPane(pane.id))}>
                 <Printer size={15} />
                 Print…
               </button>
-              <button type="button" role="menuitem" className="pane-menu-item" onClick={run(() => useAppStore.getState().reloadPane(pane.id))}>
+              <button type="button" role="menuitem" className="pane-menu-item" disabled={pane.editing || isNew} onClick={run(() => useAppStore.getState().reloadPane(pane.id))}>
                 <ArrowClockwise size={15} />
                 Reload Document
               </button>
               <div className="pane-menu-separator" />
-              <button type="button" role="menuitem" className="pane-menu-item pane-menu-item-danger" onClick={run(() => void useAppStore.getState().closePane(pane.id))}>
+              <button type="button" role="menuitem" className="pane-menu-item pane-menu-item-danger" onClick={run(() => void useAppStore.getState().requestClosePane(pane.id))}>
                 <X size={15} />
                 Close Pane
               </button>

@@ -1,23 +1,35 @@
 import {
   ArrowClockwise,
+  Check,
   Copy,
   FileText,
   Highlighter,
   Link as LinkIcon,
   ListBullets,
   MagnifyingGlass,
+  NotePencil,
   Palette,
   TextAa,
   Trash,
   Warning,
 } from './ui/icons';
-import { memo, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent as ReactMouseEvent } from 'react';
+import {
+  memo,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+  type MouseEvent as ReactMouseEvent,
+  type PointerEvent as ReactPointerEvent,
+} from 'react';
 
 import { adjustSize, nextTheme, openFind, setViewMode, toggleOutline, usesViewZoom } from '../app/actions';
 import { t } from '../i18n';
 import { ENCODING_CHOICES, HIGHLIGHT_COLORS, KIND_LABELS } from '../lib/defaults';
 import { getDocAdapter } from '../lib/docRegistry';
-import { displayPath } from '../lib/files';
+import { displayPath, isEditableFile, isNewFile } from '../lib/files';
 import { onPaneCommand } from '../lib/paneCommands';
 import * as platform from '../lib/platform';
 import { effectivePrefs } from '../lib/prefs';
@@ -34,6 +46,7 @@ import PaneMenu, { exportHighlights } from './PaneMenu';
 import ReadingPopover from './ReadingPopover';
 import SelectionPopover from './SelectionPopover';
 import IconButton from './ui/IconButton';
+import TextEditor from './viewers/TextEditor';
 import ViewerHost from './viewers/ViewerHost';
 
 interface PaneProps {
@@ -122,6 +135,8 @@ function Pane({ paneId, columnSpan }: PaneProps) {
   const [outlineWidth, setOutlineWidth] = useState(outlineWidthSetting);
   const [activeOutline, setActiveOutline] = useState<string | null>(null);
   const [unplaced, setUnplaced] = useState<ReadonlySet<string>>(new Set());
+  const [editRevealed, setEditRevealed] = useState(false);
+  const editRevealedRef = useRef(false);
 
   useEffect(() => setOutlineWidth(outlineWidthSetting), [outlineWidthSetting]);
 
@@ -213,7 +228,7 @@ function Pane({ paneId, columnSpan }: PaneProps) {
 
   useEffect(() => {
     const content = contentRef.current;
-    if (!content || !pane || !HIGHLIGHT_KINDS.has(pane.file.kind)) return;
+    if (!content || !pane || pane.editing || !HIGHLIGHT_KINDS.has(pane.file.kind)) return;
     const update = () => {
       window.setTimeout(() => {
         const range = readSelection();
@@ -277,9 +292,10 @@ function Pane({ paneId, columnSpan }: PaneProps) {
   }, [loading, isActive, paneId]);
 
   // Ctrl+wheel changes the text size on reading surfaces (U12).
+  const editing = pane?.editing ?? false;
   useEffect(() => {
     const content = contentRef.current;
-    if (!content) return;
+    if (!content || editing) return;
     let last = 0;
     const onWheel = (event: WheelEvent) => {
       if (!event.ctrlKey || event.defaultPrevented) return;
@@ -291,18 +307,37 @@ function Pane({ paneId, columnSpan }: PaneProps) {
     };
     content.addEventListener('wheel', onWheel, { passive: false });
     return () => content.removeEventListener('wheel', onWheel);
-  }, [paneId]);
+  }, [paneId, editing]);
 
   if (!pane || !theme || !prefs) return null;
 
   const kind = pane.file.kind;
   const canHighlight = HIGHLIGHT_KINDS.has(kind);
   const canFind = FIND_KINDS.has(kind);
+  const canEdit = isEditableFile(pane.file);
+  const dirty = pane.dirty || isNewFile(pane.file);
   const viewModes = viewModesFor(pane.file);
   const viewMode = activeViewMode(pane.file, pane.viewMode);
   const canTypeset = TYPOGRAPHY_KINDS.has(kind) && !(kind === 'xml' && viewMode === 'image');
   const zoomed = usesViewZoom(pane);
   const sizePercent = zoomed ? Math.round(pane.zoom * 100) : Math.round(prefs.fontScale * 100);
+
+  const revealEdit = (event: ReactPointerEvent<HTMLElement>) => {
+    if (!canEdit || pane.editing) return;
+    const rect = paneRef.current?.getBoundingClientRect();
+    if (!rect) return;
+    const near = event.clientX >= rect.right - 180 && event.clientY <= rect.top + 72;
+    if (near !== editRevealedRef.current) {
+      editRevealedRef.current = near;
+      setEditRevealed(near);
+    }
+  };
+
+  const hideEdit = () => {
+    if (!editRevealedRef.current) return;
+    editRevealedRef.current = false;
+    setEditRevealed(false);
+  };
 
   const style = {
     ...readingVars,
@@ -358,7 +393,7 @@ function Pane({ paneId, columnSpan }: PaneProps) {
   };
 
   const encoding = encodingLabel(pane.encoding ?? pane.detectedEncoding);
-  const outlineVisible = pane.outlineOpen && pane.outline.length > 0;
+  const outlineVisible = !pane.editing && pane.outlineOpen && pane.outline.length > 0;
 
   return (
     <article
@@ -370,6 +405,8 @@ function Pane({ paneId, columnSpan }: PaneProps) {
       onPointerDown={() => {
         if (!isActive) store().setActive(pane.id);
       }}
+      onPointerMove={revealEdit}
+      onPointerLeave={hideEdit}
     >
       <header className="pane-head">
         <div className="pane-file">
@@ -377,7 +414,7 @@ function Pane({ paneId, columnSpan }: PaneProps) {
           <span className="pane-name" title={displayPath(pane.file.path)}>
             {pane.file.name}
           </span>
-          {pane.changedOnDisk && (
+          {!pane.editing && pane.changedOnDisk && (
             <button
               type="button"
               className={`pane-pill ${pane.changedOnDisk === 'missing' ? 'is-missing' : ''}`}
@@ -391,7 +428,7 @@ function Pane({ paneId, columnSpan }: PaneProps) {
           )}
         </div>
 
-        {viewModes.length > 1 && (
+        {!pane.editing && viewModes.length > 1 && (
           <div className="view-modes" role="radiogroup" aria-label="View as">
             {viewModes.map((mode) => (
               <button
@@ -409,19 +446,32 @@ function Pane({ paneId, columnSpan }: PaneProps) {
         )}
 
         <div className="pane-actions">
-          {pane.outline.length > 0 && (
+          {canEdit && (
+            <button
+              type="button"
+              className={`edit-toggle ${editRevealed || pane.editing ? 'is-revealed' : ''} ${pane.editing ? 'is-editing' : ''}`}
+              aria-pressed={pane.editing}
+              aria-label={pane.editing ? 'Done editing' : 'Edit document'}
+              title={pane.editing ? 'Done editing' : 'Edit document'}
+              onClick={() => store().toggleEdit(pane.id)}
+            >
+              {pane.editing ? <Check size={14} /> : <NotePencil size={14} />}
+              <span>{pane.editing ? 'Done' : 'Edit'}</span>
+            </button>
+          )}
+          {!pane.editing && pane.outline.length > 0 && (
             <IconButton icon={ListBullets} label={pane.outlineOpen ? 'Hide outline' : 'Show outline'} active={pane.outlineOpen} onClick={() => toggleOutline(pane.id)} />
           )}
-          {canTypeset && (
+          {!pane.editing && canTypeset && (
             <div className="reading-button-wrap">
               <IconButton icon={TextAa} label="Reading settings" active={readingOpen} className="reading-button" onClick={() => setReadingOpen((value) => !value)} />
               {readingOpen && <ReadingPopover theme={theme} prefs={prefs} onClose={() => setReadingOpen(false)} />}
             </div>
           )}
-          {canHighlight && (
+          {!pane.editing && canHighlight && (
             <IconButton icon={Highlighter} label="Highlights" active={pane.highlightsOpen} badge={pane.highlights.length} onClick={() => store().updatePane(pane.id, { highlightsOpen: !pane.highlightsOpen })} />
           )}
-          {canFind && <IconButton icon={MagnifyingGlass} label="Find in document" active={pane.findOpen} onClick={() => openFind(pane.id)} />}
+          {!pane.editing && canFind && <IconButton icon={MagnifyingGlass} label="Find in document" active={pane.findOpen} onClick={() => openFind(pane.id)} />}
           <PaneMenu pane={pane} />
         </div>
       </header>
@@ -442,7 +492,7 @@ function Pane({ paneId, columnSpan }: PaneProps) {
         <section className="pane-content" ref={contentRef} onContextMenu={handleContextMenu}>
           <div className={`pane-progress ${pane.loading ? 'is-loading' : ''}`} />
 
-          {pane.findOpen && (
+          {!pane.editing && pane.findOpen && (
             <FindBar paneId={pane.id} nonce={pane.findNonce} seed={pane.findSeed} onClose={() => store().updatePane(pane.id, { findOpen: false, findSeed: '' })} />
           )}
 
@@ -461,7 +511,7 @@ function Pane({ paneId, columnSpan }: PaneProps) {
                     Show source
                   </button>
                 )}
-                {platform.IS_TAURI && !pane.file.webFile && (
+                {platform.IS_TAURI && !pane.file.webFile && !isNewFile(pane.file) && (
                   <button
                     type="button"
                     className="button"
@@ -472,11 +522,19 @@ function Pane({ paneId, columnSpan }: PaneProps) {
                 )}
               </div>
             </div>
+          ) : pane.editing ? (
+            <TextEditor
+              pane={pane}
+              onLoaded={callbacks.onLoaded}
+              onError={callbacks.onError}
+              onEncoding={callbacks.onEncoding}
+              onStats={callbacks.onStats}
+            />
           ) : (
             <ViewerHost pane={pane} {...callbacks} />
           )}
 
-          {canHighlight && !pane.highlightsOpen && pane.highlights.length > 0 && (
+          {!pane.editing && canHighlight && !pane.highlightsOpen && pane.highlights.length > 0 && (
             <button
               type="button"
               className="highlight-fab"
@@ -490,7 +548,7 @@ function Pane({ paneId, columnSpan }: PaneProps) {
           )}
         </section>
 
-        {canHighlight && pane.highlightsOpen && (
+        {!pane.editing && canHighlight && pane.highlightsOpen && (
           <HighlightsPanel
             highlights={pane.highlights}
             unplaced={unplaced}
@@ -505,7 +563,9 @@ function Pane({ paneId, columnSpan }: PaneProps) {
 
       {showStatusBar && (
         <footer className="pane-status">
-          <span className="status-readonly">Read only</span>
+          <span className={`status-readonly ${pane.editing ? 'is-editing' : ''} ${dirty ? 'is-dirty' : ''}`}>
+            {dirty ? 'Unsaved' : pane.editing ? 'Editing' : 'Read only'}
+          </span>
           <span className="status-item">{pane.file.sniffed ? 'Plain text' : KIND_LABELS[kind]}</span>
           {encoding && <span className="status-item status-encoding" title="Text encoding. Change it in the document menu.">{encoding}</span>}
           <span className="status-spacer" />
@@ -531,7 +591,7 @@ function Pane({ paneId, columnSpan }: PaneProps) {
         </footer>
       )}
 
-      {selection && !contextMenu && (
+      {!pane.editing && selection && !contextMenu && (
         <SelectionPopover
           rect={selection.rect}
           onHighlight={(color) => createHighlight(selection.range, color)}

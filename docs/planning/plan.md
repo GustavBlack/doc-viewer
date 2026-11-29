@@ -1,9 +1,9 @@
 # Doc Viewer Implementation Plan
 
-> **Current release: 0.2.0.** The 0.2.0 scope is the approved list in
-> `docs/improvement-suggestions.md`; how each item was built is in
-> `docs/improvement-implementation-guide.md`, and what shipped is in
-> `CHANGELOG.md`. The sections below record the original proof of concept.
+> **Current release: 0.2.2.** The 0.2.0 scope is the approved list in
+> `docs/planning/improvement-suggestions.md`; how each item was built is in
+> `docs/planning/improvement-implementation-guide.md`, and what shipped is in
+> `docs/CHANGELOG.md`. The sections below record the original proof of concept.
 
 This plan records the path from an empty folder to a testable Windows proof of
 concept. It is a working document; update it when scope changes.

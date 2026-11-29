@@ -1,7 +1,7 @@
 # Doc Viewer — Implementation Guide
 
 > **Status:** approved in full and implemented in Doc Viewer 0.2.0. See
-> `CHANGELOG.md` for what shipped and the few points where the implementation
+> `docs/CHANGELOG.md` for what shipped and the few points where the implementation
 > differs from the plan (for example, Mermaid was left out by license policy,
 > and spreadsheet paging stops at a raised 100,000-row cap).
 
@@ -3903,7 +3903,7 @@ Assert the default theme switches in system mode.
 | `docs/testing.md` | Code has line wrapping | It does not wrap; see D2 |
 | `docs/testing.md` | Text size controls work per pane | They are per theme |
 | `README.md`, `CONTRIBUTING.md` | Refer to `AGENTS.md` | The file does not exist; add it or drop the references |
-| `docs/plan.md` | Titled v0.1.1, "fourteen themes" | Stale; update or archive |
+| `docs/planning/plan.md` | Titled v0.1.1, "fourteen themes" | Stale; update or archive |
 | About dialog | "Proof of concept" | Derive from the version, or remove |
 | Licenses dialog | Hand-kept list | Generate it from the data `scripts/generate-notices.mjs` already collects; it currently omits Saira Condensed |
 | Licenses dialog | Opens the notices on GitHub | Bundle `THIRD_PARTY_NOTICES.md` and open it in a pane; it works offline and is a good 700 KB test document |

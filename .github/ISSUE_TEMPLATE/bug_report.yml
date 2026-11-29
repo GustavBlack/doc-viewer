@@ -8,7 +8,7 @@ body:
       value: |
         Thanks for reporting a problem. Do not attach confidential documents.
         Reduce the issue to a synthetic fixture where possible. Security issues
-        should be reported privately per SECURITY.md.
+        should be reported privately per .github/SECURITY.md.
   - type: input
     id: version
     attributes:

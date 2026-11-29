@@ -66,7 +66,7 @@ Never commit certificate files or signing passwords. Use CI secrets.
       it) and in `src-tauri/Cargo.toml`; run `npm install --package-lock-only`
       and `cargo check` to update the lockfiles. `npm run check-version` fails on
       drift.
-- [ ] `CHANGELOG.md` updated.
+- [ ] `docs/CHANGELOG.md` updated.
 - [ ] `npm ci` from a clean checkout.
 - [ ] `npm run verify` passes.
 - [ ] `cargo test` and `cargo clippy` pass.

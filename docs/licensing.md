@@ -159,7 +159,7 @@ change. Do not hand-edit it.
 ## Third-party references
 
 - Contributor Covenant 2.1 (code of conduct), CC BY 4.0, attributed in
-  `CODE_OF_CONDUCT.md`.
+  `.github/CODE_OF_CONDUCT.md`.
 - Warm Ink Style Bible, supplied by Gustav Rlo as the visual reference for the
   application shell. It is not a third-party distribution. The reference embeds
   Tailwind CSS preflight (MIT, Copyright (c) Tailwind Labs, Inc.).

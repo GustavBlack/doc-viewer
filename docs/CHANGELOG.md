@@ -63,12 +63,12 @@ experience.
 
 - The app is now described as viewer-first and read-only by default, with the
   `.txt`/`.md` editor as the only document-writing exception. `AGENTS.md`,
-  `README.md`, `CONTRIBUTING.md`, `SECURITY.md`, the architecture notes, the
-  About dialog, and the empty state were updated to match.
+  `README.md`, `.github/CONTRIBUTING.md`, `.github/SECURITY.md`, the architecture
+  notes, the About dialog, and the empty state were updated to match.
 
 ## 0.2.0
 
-The full review in `docs/improvement-suggestions.md` (67 items) is
+The full review in `docs/planning/improvement-suggestions.md` (67 items) is
 implemented. Item IDs are in brackets.
 
 ### Reading surface and design

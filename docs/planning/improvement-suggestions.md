@@ -1,7 +1,7 @@
 # Doc Viewer — Improvement Suggestions
 
 > **Status:** approved in full and implemented in Doc Viewer 0.2.0. See
-> `CHANGELOG.md` for what shipped and the few points where the implementation
+> `docs/CHANGELOG.md` for what shipped and the few points where the implementation
 > differs from the plan (for example, Mermaid was left out by license policy,
 > and spreadsheet paging stops at a raised 100,000-row cap).
 
@@ -131,7 +131,7 @@ in Markdown (U5 with C4).
 - **Found:** 62 of the 112 pixel `font-size` declarations in `app.css` are below
   10 px. Examples: status bar 8.5, "READ ONLY" 7.5, sheet headers and outline
   label 8, shortcut hints 9, icon badge 7, "Default" badge 6.5.
-- **Context:** the Warm Ink Style Bible in `styles/default/` uses 10 to 15 px
+- **Context:** the Warm Ink Style Bible in `docs/design/` uses 10 to 15 px
   and nothing smaller. The app's sizes match that scale multiplied by 0.75
   (10 becomes 7.5, 12 becomes 9, 14 becomes 10.5), which is what happens when
   point sizes are entered as pixels.
@@ -704,7 +704,7 @@ in Markdown (U5 with C4).
   data, and three weights are used. Saira Condensed ships `.woff` fallbacks
   that WebView2 never needs.
 - **Suggest:** lazy dialogs and a slim icon set. The gain is modest. Also
-  record the cold start, which is still unchecked in `docs/plan.md`.
+  record the cold start, which is still unchecked in `docs/planning/plan.md`.
 
 ### P10 — Small hot paths
 

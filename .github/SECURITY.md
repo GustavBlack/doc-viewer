@@ -2,8 +2,8 @@
 
 ## Supported versions
 
-Doc Viewer is at v0.1.0 (proof of concept). Security fixes are applied to the
-latest release on the `main` branch. Older builds are not supported.
+Doc Viewer is at v0.2.2. Security fixes are applied to the latest release on the
+`main` branch. Older builds are not supported.
 
 ## Reporting a vulnerability
 
@@ -68,9 +68,8 @@ executables, run macros, evaluate formulas, or execute embedded scripts.
   document size but does not sandbox PDF.js in a separate process.
 - Spreadsheet formulas are displayed as values, not evaluated. External
   references are not resolved.
-- The installer is not code-signed in the v0.1.0 proof of concept. Verify the
-  hash published with the release and build from source if you require a
-  reproducible artifact.
+- The installer is not code-signed. Verify the hash published with the release
+  and build from source if you require a reproducible artifact.
 - The app stores recent file paths and highlights locally. On a shared Windows
   account, other users of that account can read that data.
 

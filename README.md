@@ -8,7 +8,7 @@ read-only.
 
 **Status: v0.2.2 preview release.** The application is functional and tested;
 installer signing and the long-term compatibility matrix are still being
-finalized. See `CHANGELOG.md` for what changed.
+finalized. See `docs/CHANGELOG.md` for what changed.
 
 ## Why Doc Viewer
 
@@ -184,7 +184,7 @@ See `docs/architecture.md` for the data flow and security boundaries.
   directory, not next to your documents.
 - The uninstaller asks before deleting app data. Silent upgrades preserve it.
 
-To report a vulnerability, see `SECURITY.md`. Please do not open a public issue
+To report a vulnerability, see `.github/SECURITY.md`. Please do not open a public issue
 for security problems.
 
 ## Development
@@ -221,6 +221,6 @@ attribution policy.
 
 ## Contributing
 
-Read `AGENTS.md` and `CONTRIBUTING.md` before opening a pull request. The short
+Read `AGENTS.md` and `.github/CONTRIBUTING.md` before opening a pull request. The short
 version: keep it viewer-first (editing only plain-text documents), keep it offline,
 check licenses, add tests, and credit what you use.

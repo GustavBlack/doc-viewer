@@ -41,6 +41,10 @@ yarn-error.log*
 pnpm-debug.log*
 tmp/
 scratch/
+tmp-smoke/
+
+# ONI project memory (local to this machine)
+.oni/
 
 # Local machine data that must never be committed
 *.docv.json

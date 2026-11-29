@@ -223,7 +223,7 @@ fn parse_excel(path: &Path) -> Result<SpreadsheetDoc, String> {
 /// Pick the delimiter that occurs most often outside double quotes in the
 /// first ten lines.
 pub fn detect_delimiter(text: &str) -> u8 {
-    let candidates = [b',', b';', b'\t', b'|'];
+    let candidates = *b",;\t|";
     let mut counts = [0usize; 4];
     let mut quoted = false;
     let mut lines = 0;

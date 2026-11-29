@@ -8,9 +8,11 @@ export { kindForExtension } from './formats';
 export const NEW_FILE_PREFIX = 'new://';
 export const NEW_TEXT_FILE_NAME = 'Text file.txt';
 
-/** Only .txt and .md files get the inline editor. */
+/** Plain-text documents (text, Markdown, and code/data) get the inline editor. */
+const EDITABLE_KINDS = new Set<DocKind>(['text', 'markdown', 'code']);
+
 export function isEditableFile(file: DocFile): boolean {
-  return file.ext === 'txt' || file.ext === 'md';
+  return EDITABLE_KINDS.has(file.kind);
 }
 
 /** True until a new text file has been saved to disk. */

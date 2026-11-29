@@ -147,7 +147,7 @@ export default function EmptyState() {
               </span>
             ))}
           </div>
-          <p className="empty-formats-note">Read-only by default. Plain text and Markdown can be edited when you choose.</p>
+          <p className="empty-formats-note">Read-only by default. Plain text, Markdown, and code/data files can be edited when you choose.</p>
         </section>
       </div>
     </div>

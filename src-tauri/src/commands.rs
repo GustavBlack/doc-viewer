@@ -11,11 +11,20 @@ use crate::storage::{self, ImportedText, StorageInfo, ThemeFile};
 use crate::text;
 use crate::xml::{self, XmlDoc};
 use serde_json::Value;
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::Mutex;
 use tauri::ipc::Response;
-use tauri::{AppHandle, Manager};
+use tauri::{AppHandle, Manager, WebviewUrl, WebviewWindowBuilder};
 use tauri_plugin_dialog::DialogExt;
 use tauri_plugin_opener::OpenerExt;
+
+/// Files waiting for a newly created window to pick them up.
+#[derive(Default)]
+pub struct PendingWindowFiles(pub Mutex<HashMap<String, Vec<String>>>);
+
+static NEXT_WINDOW_ID: AtomicUsize = AtomicUsize::new(1);
 
 async fn blocking<T, F>(work: F) -> Result<T, String>
 where
@@ -219,6 +228,89 @@ pub async fn convert_rtf(app: AppHandle, path: String) -> Result<String, String>
 }
 
 // ---------------------------------------------------------------------------
+// Windows
+// ---------------------------------------------------------------------------
+
+/// Open documents in a new Doc Viewer window. The paths are validated and
+/// allowlisted here; the new window takes them from `initial_files`.
+#[tauri::command]
+pub async fn open_in_new_window(app: AppHandle, paths: Vec<String>) -> Result<String, String> {
+    let allowed = app.state::<AllowedPaths>();
+    let mut files = Vec::new();
+    for path in paths {
+        allowed.allow_str(&path);
+        if let Ok(resolved) = paths::validate_document_path(&path, &allowed) {
+            files.push(resolved.path.to_string_lossy().into_owned());
+        }
+    }
+    if files.is_empty() {
+        return Err("No document could be opened.".to_string());
+    }
+
+    let label = format!("doc-{}", NEXT_WINDOW_ID.fetch_add(1, Ordering::Relaxed));
+    app.state::<PendingWindowFiles>()
+        .0
+        .lock()
+        .map_err(|_| "The window list is unavailable.".to_string())?
+        .insert(label.clone(), files);
+
+    let built = WebviewWindowBuilder::new(&app, label.as_str(), WebviewUrl::App("index.html".into()))
+        .title("Doc Viewer")
+        .inner_size(1120.0, 780.0)
+        .min_inner_size(640.0, 480.0)
+        .decorations(false)
+        .transparent(false)
+        .visible(true)
+        .theme(Some(tauri::Theme::Dark))
+        .background_color(tauri::webview::Color(0x12, 0x12, 0x12, 0xff))
+        .build();
+
+    match built {
+        Ok(window) => {
+            let _ = window.set_focus();
+            Ok(label)
+        }
+        Err(error) => {
+            if let Ok(mut pending) = app.state::<PendingWindowFiles>().0.lock() {
+                pending.remove(&label);
+            }
+            Err(format!("Could not open a new window: {error}"))
+        }
+    }
+}
+
+/// Startup arguments for the main window, or the pending paths for a window
+/// created by `open_in_new_window`.
+#[tauri::command]
+pub async fn initial_files(window: tauri::Window, app: AppHandle) -> Result<Vec<String>, String> {
+    if window.label() == "main" {
+        let args: Vec<String> = std::env::args().collect();
+        return Ok(paths::filter_existing_document_args(
+            &args,
+            &app.state::<AllowedPaths>(),
+        ));
+    }
+    let files = app
+        .state::<PendingWindowFiles>()
+        .0
+        .lock()
+        .map_err(|_| "The window list is unavailable.".to_string())?
+        .remove(window.label())
+        .unwrap_or_default();
+    Ok(files)
+}
+
+/// Quit Doc Viewer: every window receives a close request. A window with
+/// unsaved changes keeps its own Save / Discard / Cancel prompt.
+#[tauri::command]
+pub async fn close_all_windows(app: AppHandle) -> Result<(), String> {
+    for window in app.webview_windows().values() {
+        let _ = window.close();
+    }
+    Ok(())
+}
+
+// ---------------------------------------------------------------------------
 // App data
 // ---------------------------------------------------------------------------
 
@@ -245,6 +337,11 @@ pub async fn store_get(app: AppHandle, key: String) -> Result<Option<Value>, Str
 #[tauri::command]
 pub async fn store_set(app: AppHandle, key: String, value: Value) -> Result<(), String> {
     blocking(move || storage::store_set(&app, &key, &value)).await
+}
+
+#[tauri::command]
+pub async fn session_paths(app: AppHandle) -> Result<Vec<String>, String> {
+    blocking(move || storage::session_paths(&app)).await
 }
 
 #[tauri::command]
@@ -447,18 +544,6 @@ pub async fn open_data_folder(app: AppHandle) -> Result<(), String> {
         app.opener()
             .open_path(folder.to_string_lossy(), None::<&str>)
             .map_err(|error| error.to_string())
-    })
-    .await
-}
-
-#[tauri::command]
-pub async fn startup_files(app: AppHandle) -> Result<Vec<String>, String> {
-    blocking(move || {
-        let args: Vec<String> = std::env::args().collect();
-        Ok(paths::filter_existing_document_args(
-            &args,
-            &app.state::<AllowedPaths>(),
-        ))
     })
     .await
 }

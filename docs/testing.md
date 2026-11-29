@@ -168,10 +168,14 @@ and confirm the reading position and highlights are restored.
 
 ### Editing
 
-- [ ] The Edit control appears only for `.txt` and `.md` panes, fades in near
-      the top-right corner, and does not move the header layout.
+- [ ] The Edit control appears for text, Markdown, and code/data panes (for
+      example `.txt`, `.md`, `.json`, `.yaml`, `.log`, and source files), fades
+      in near the top-right corner, and does not move the header layout.
+- [ ] The Edit control does not appear for PDF, DOCX, XML, HTML, notebook, or
+      spreadsheet panes.
 - [ ] Edit mode shows a monospace textarea; line breaks are preserved.
 - [ ] Markdown edit mode shows the raw source, not the rendered view.
+- [ ] A JSON or YAML file can be edited and saved back to the same path.
 - [ ] Save (`Ctrl+S` or the button) writes back to the same path; Done returns
       to the reading view.
 - [ ] Leaving edit mode with unsaved changes offers Save, Discard, or Cancel.
@@ -198,6 +202,20 @@ and confirm the reading position and highlights are restored.
 - [ ] Importing a malicious theme (with `@import` or `url()`) is rejected with a
       clear message.
 - [ ] Deleting a custom theme falls back to the default theme.
+
+### Windows and multiple windows
+
+- [ ] With a document open, double-clicking an associated file in Windows opens
+      a new Doc Viewer window with that file; the original window keeps its
+      document and edit state.
+- [ ] Drag and drop onto a window tiles the file in that window.
+- [ ] File → Open and recent files tile in the window that receives them.
+- [ ] The new window has the same theme, menus, drag and drop, find, and
+      keyboard shortcuts as the main window.
+- [ ] Closing one window leaves the others open; closing the last window exits.
+- [ ] Quit Doc Viewer closes every window and prompts for unsaved changes in
+      each window that has them.
+- [ ] Reopen last session merges the session records from every window.
 
 ### Multi-pane
 

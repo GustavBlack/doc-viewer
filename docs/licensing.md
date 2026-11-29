@@ -166,4 +166,5 @@ change. Do not hand-edit it.
 - UE58PLT Asset Browser Tester SOP, supplied by Gustav Rlo as the visual
   reference for the Tech Moca theme branch. It is not a third-party
   distribution.
-- The application icon is original work created for Doc Viewer.
+- The application icon (the owl mask) is original work created for Doc Viewer
+  by Gustav Rlo.

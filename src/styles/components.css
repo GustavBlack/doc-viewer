@@ -1621,7 +1621,7 @@ mark.dv-hl[data-hl-color='violet'] {
 }
 
 /* --------------------------------------------------------------------------
-   Inline editing for .txt and .md (0.2.1)
+   Inline editing for plain-text documents (0.2.1)
    -------------------------------------------------------------------------- */
 
 .edit-toggle {

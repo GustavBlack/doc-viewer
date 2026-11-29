@@ -84,11 +84,11 @@ performance panel.
 ## Viewer-first invariant
 
 Documents are read-only by default. The only document writes are the explicit
-inline editor for `.txt` and `.md` files:
+inline editor for plain-text documents (text, Markdown, and code/data):
 
 - `save_document_text`: writes back to the path the pane already opened, after
-  the user entered edit mode and chose Save. Rust validates the extension and
-  kind, keeps the original encoding and BOM, and writes atomically.
+  the user entered edit mode and chose Save. Rust validates the kind, keeps the
+  original encoding and BOM, and writes atomically.
 - `save_new_text_document`: the first save of an in-memory text file. Rust shows
   the save dialog, validates the `.txt`/`.md` extension, writes atomically, and
   adds the chosen path to the session allowlist.
@@ -101,11 +101,28 @@ Every other write is app data or an export:
 - `export_text` / `export_snapshot_bundle`: a file the user names in a save
   dialog that Rust shows. The webview never supplies the path.
 
+## Windows and multiple windows
+
+The main window is created from `tauri.conf.json`. When Windows launches a
+second instance with a document path, the single-instance callback emits
+`docviewer://open` to the main window (or the first remaining window if main
+was closed). The frontend decides:
+
+- an empty receiving window opens the file in that window;
+- a window that already has a document calls `open_in_new_window`, which
+  validates the paths, creates a `doc-<n>` window, and stores the paths for
+  `initial_files`.
+
+Drag and drop, File → Open, recent files, and links always open in the window
+that receives them. Secondary windows share the app data, allowlist, recent
+list, and history; each records its own session key. Quit Doc Viewer asks every
+window to close, and each window keeps its own unsaved prompt.
+
 ## Storage layout
 
 ```
 %APPDATA%\com.gustavrlo.docviewer\
-  settings.json, recent.json, session.json (+ .bak copies)
+  settings.json, recent.json, session-<window>.json (+ .bak copies)
   history\<file-key>.json
   themes\<theme-id>.css
 ```

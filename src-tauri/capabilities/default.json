@@ -1,9 +1,10 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "Core window controls, taskbar progress, and window state persistence for the main viewer window. File dialogs run in Rust, so the webview holds no dialog permissions.",
+  "description": "Core window controls, taskbar progress, and window state persistence for the main viewer window and windows opened for files from Windows. File dialogs run in Rust, so the webview holds no dialog permissions.",
   "windows": [
-    "main"
+    "main",
+    "doc-*"
   ],
   "permissions": [
     "core:default",

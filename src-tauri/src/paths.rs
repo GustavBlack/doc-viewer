@@ -262,12 +262,12 @@ pub fn read_range(path: &Path, offset: u64, length: u64) -> Result<Vec<u8>, Stri
 }
 
 /* ---------------------------------------------------------------------------
-   Editing .txt and .md
+   Editing plain-text documents
    ------------------------------------------------------------------------- */
 
-/// Only .txt and .md files get the inline editor.
-pub fn editable_extension(path: &Path) -> bool {
-    matches!(extension_of(path).as_str(), "txt" | "md")
+/// Plain-text documents (text, Markdown, and code/data) get the inline editor.
+pub fn editable_kind(kind: &str) -> bool {
+    matches!(kind, "text" | "markdown" | "code")
 }
 
 /// The BOM of the original file, with the encoding it belongs to.
@@ -337,7 +337,7 @@ fn write_atomic(path: &Path, bytes: &[u8]) -> Result<(), String> {
     })
 }
 
-/// Save an existing .txt or .md file back to its path.
+/// Save an existing plain-text document back to its path.
 pub fn save_document_text(
     path: &str,
     contents: &str,
@@ -345,11 +345,8 @@ pub fn save_document_text(
     allowed: &AllowedPaths,
 ) -> Result<FileMeta, String> {
     let resolved = validate_document_path(path, allowed)?;
-    if !editable_extension(&resolved.path) {
-        return Err("Only .txt and .md files can be edited in Doc Viewer.".to_string());
-    }
-    if resolved.kind != "text" && resolved.kind != "markdown" {
-        return Err("Only plain text and Markdown files can be edited in Doc Viewer.".to_string());
+    if !editable_kind(&resolved.kind) {
+        return Err("Only plain-text documents can be edited in Doc Viewer.".to_string());
     }
     if contents.len() > MAX_WRITE_BYTES {
         return Err(format!(
@@ -695,6 +692,51 @@ pub(crate) mod tests {
     }
 
     #[test]
+    fn editable_kinds_are_plain_text() {
+        assert!(editable_kind("text"));
+        assert!(editable_kind("markdown"));
+        assert!(editable_kind("code"));
+        assert!(!editable_kind("pdf"));
+        assert!(!editable_kind("docx"));
+        assert!(!editable_kind("xml"));
+    }
+
+    #[test]
+    fn saves_json_and_yaml_files() {
+        let dir = temp_dir("save-code");
+        let json = dir.join("config.json");
+        write(&json, br#"{"name":"old"}"#);
+        let yaml = dir.join("config.yaml");
+        write(&yaml, b"name: old\n");
+        let allowed = AllowedPaths::default();
+        allowed.allow(&json);
+        allowed.allow(&yaml);
+
+        let meta = save_document_text(
+            json.to_string_lossy().as_ref(),
+            "{\n  \"name\": \"new\"\n}\n",
+            "utf-8",
+            &allowed,
+        )
+        .unwrap();
+        assert_eq!(meta.kind, "code");
+        assert_eq!(
+            fs::read_to_string(&json).unwrap(),
+            "{\n  \"name\": \"new\"\n}\n"
+        );
+
+        let meta = save_document_text(
+            yaml.to_string_lossy().as_ref(),
+            "name: new\n",
+            "utf-8",
+            &allowed,
+        )
+        .unwrap();
+        assert_eq!(meta.kind, "code");
+        assert_eq!(fs::read_to_string(&yaml).unwrap(), "name: new\n");
+    }
+
+    #[test]
     fn refuses_to_edit_other_formats() {
         let dir = temp_dir("save-pdf");
         let path = dir.join("paper.pdf");
@@ -709,7 +751,7 @@ pub(crate) mod tests {
             &allowed,
         )
         .unwrap_err();
-        assert!(error.contains(".txt"));
+        assert!(error.contains("plain-text"));
     }
 
     #[test]

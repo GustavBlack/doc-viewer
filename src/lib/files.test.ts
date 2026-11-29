@@ -19,9 +19,9 @@ import {
   wordCount,
 } from './files';
 import { ASSOCIATED_EXTENSIONS, KIND_ORDER, SUPPORTED_EXTENSIONS, extensionsForKind } from './formats';
-import type { DocFile } from './types';
+import type { DocFile, DocKind } from './types';
 
-const withExt = (ext: string): DocFile => ({ ext } as DocFile);
+const withKind = (kind: DocKind): DocFile => ({ kind } as DocFile);
 
 describe('extension mapping', () => {
   it('maps common formats case-insensitively', () => {
@@ -102,12 +102,13 @@ describe('formatting', () => {
 });
 
 describe('inline editing', () => {
-  it('offers the editor only for .txt and .md', () => {
-    expect(isEditableFile(withExt('txt'))).toBe(true);
-    expect(isEditableFile(withExt('md'))).toBe(true);
-    expect(isEditableFile(withExt('markdown'))).toBe(false);
-    expect(isEditableFile(withExt('log'))).toBe(false);
-    expect(isEditableFile(withExt('pdf'))).toBe(false);
+  it('offers the editor for plain-text, Markdown, and code/data documents', () => {
+    expect(isEditableFile(withKind('text'))).toBe(true);
+    expect(isEditableFile(withKind('markdown'))).toBe(true);
+    expect(isEditableFile(withKind('code'))).toBe(true);
+    expect(isEditableFile(withKind('pdf'))).toBe(false);
+    expect(isEditableFile(withKind('docx'))).toBe(false);
+    expect(isEditableFile(withKind('xml'))).toBe(false);
   });
 
   it('creates an in-memory text file with the Notepad name', () => {

@@ -1,5 +1,40 @@
 # Changelog
 
+## 0.2.2
+
+A focused update for Windows file opens, the application icon, and editing
+plain-text config and source files.
+
+### Windows integration
+
+- Double-clicking a supported document in Windows while Doc Viewer already has
+  a document open now starts a new Doc Viewer window instead of tiling the file
+  into the current one. Drag and drop, File → Open, recent files, and links
+  still tile in the window that receives them.
+- Each window keeps its own panes, unsaved prompts, and close behavior. Quit
+  Doc Viewer asks every window to close and prompts for unsaved changes in each
+  window that has them.
+- The last session is recorded per window and merged when it is offered again.
+
+### Editing
+
+- Plain-text documents beyond `.txt` and `.md` can now be edited: JSON, YAML,
+  TOML, INI, `.env`, source code, and other text/code/data files. The editor
+  still writes only when the user enters edit mode and chooses Save.
+- The edit control is shown for every plain-text document, including
+  `.markdown`, `.mdx`, `.log`, `.json`, `.yaml`, and code files.
+
+### Icon
+
+- New Doc Viewer application icon: the owl mask artwork supplied by Gustav Rlo.
+  Regenerated the Windows, macOS, Android, and iOS icon sets and the installer
+  icon.
+
+### Documentation
+
+- Updated the viewer-first wording, format table, architecture notes, and
+  testing checklist for the expanded editor and multi-window behavior.
+
 ## 0.2.1
 
 A small sub-version that adds lightweight editing without changing the reading

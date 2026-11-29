@@ -23,7 +23,7 @@
 
 ## Checklist
 
-- [ ] The change keeps Doc Viewer viewer-first (editing only `.txt`/`.md`) and offline.
+- [ ] The change keeps Doc Viewer viewer-first (editing only plain-text documents) and offline.
 - [ ] Tests cover the new behavior and a failure path.
 - [ ] Documentation or `AGENTS.md` was updated if conventions changed.
 - [ ] No secrets, `.env` files, keys, or certificates are included.

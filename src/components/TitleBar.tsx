@@ -162,7 +162,7 @@ export default function TitleBar() {
     { label: 'Export Snapshot Bundle', icon: DownloadSimple, onSelect: () => void useAppStore.getState().exportSnapshot('zip') },
     { label: 'Export Current Theme', icon: Palette, onSelect: exportTheme },
     { separator: true },
-    { label: 'Quit Doc Viewer', shortcut: keys('quit'), icon: X, onSelect: () => void platform.windowClose() },
+    { label: 'Quit Doc Viewer', shortcut: keys('quit'), icon: X, onSelect: () => useAppStore.getState().requestQuitApp() },
   ];
 
   const viewItems: MenuItem[] = [
@@ -215,7 +215,7 @@ export default function TitleBar() {
     {
       label: 'Report an Issue',
       icon: SidebarSimple,
-      onSelect: () => void platform.openExternal('https://github.com/gustavrlo/doc-viewer/issues'),
+      onSelect: () => void platform.openExternal('https://github.com/GustavBlack/doc-viewer/issues'),
     },
   ];
 

@@ -152,8 +152,11 @@ export default function JsonView(props: ViewerProps) {
   useEffect(() => {
     let cancelled = false;
     setState(null);
-    void platform
-      .readDocumentText(pane.file, pane.encoding)
+    const load =
+      pane.draft !== null
+        ? Promise.resolve({ text: pane.draft, encoding: pane.encoding ?? pane.detectedEncoding ?? 'utf-8' })
+        : platform.readDocumentText(pane.file, pane.encoding);
+    void load
       .then(({ text, encoding }) => {
         if (cancelled) return;
         callbacks.current.onEncoding?.(encoding);
@@ -183,7 +186,7 @@ export default function JsonView(props: ViewerProps) {
     return () => {
       cancelled = true;
     };
-  }, [pane.file, pane.reloadNonce, pane.encoding]);
+  }, [pane.file, pane.reloadNonce, pane.encoding, pane.draft, pane.detectedEncoding]);
 
   const toggle = useCallback((path: string) => {
     setOpen((current) => {

@@ -154,7 +154,7 @@ export interface Pane {
   id: string;
   file: DocFile;
   themeId: string;
-  /** Inline editor is open for a .txt or .md file. */
+  /** Inline editor is open for a plain-text document. */
   editing: boolean;
   /** The editor text differs from the last loaded or saved version. */
   dirty: boolean;
@@ -240,7 +240,7 @@ export interface StorageInfo {
   bytes: number;
 }
 
-export type UnsavedIntent = 'leave-edit' | 'close-pane' | 'close-app';
+export type UnsavedIntent = 'leave-edit' | 'close-pane' | 'close-app' | 'quit-app';
 
 export interface UnsavedPrompt {
   intent: UnsavedIntent;

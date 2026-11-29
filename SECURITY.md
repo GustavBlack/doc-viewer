@@ -40,8 +40,8 @@ executables, run macros, evaluate formulas, or execute embedded scripts.
 
 - **Read-only by default:** documents are opened for reading only. The app
   writes to a source document only when the user explicitly enters edit mode
-  for a `.txt` or `.md` file and chooses Save. Saves are atomic and keep the
-  file's encoding and line endings.
+  for a plain-text document (text, Markdown, or code/data) and chooses Save.
+  Saves are atomic and keep the file's encoding and line endings.
 - **Rust-side validation:** extension allowlist, regular-file check, existence
   check, and a 512 MB document ceiling. IPC reads are capped at 256 MB.
 - **Parser limits:** XML is capped at 100,000 nodes; spreadsheets at 20,000 rows

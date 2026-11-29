@@ -11,25 +11,42 @@ mod text;
 mod xml;
 mod zipx;
 
+use commands::PendingWindowFiles;
 use paths::AllowedPaths;
 use tauri::{DragDropEvent, Emitter, Manager, WindowEvent};
 
 pub fn run() {
     tauri::Builder::default()
         .manage(AllowedPaths::default())
+        .manage(PendingWindowFiles::default())
         .plugin(tauri_plugin_single_instance::init(|app, argv, _cwd| {
             let files = paths::filter_existing_document_args(&argv, &app.state::<AllowedPaths>());
             if !files.is_empty() {
-                let _ = app.emit("docviewer://open", files);
-            }
-            if let Some(window) = app.get_webview_window("main") {
+                // The receiving window decides whether to tile the file or
+                // open a new window. Prefer main; fall back to any window if
+                // the main window was closed.
+                let target = app
+                    .get_webview_window("main")
+                    .or_else(|| app.webview_windows().into_values().next());
+                if let Some(window) = target {
+                    let _ = window.emit("docviewer://open", files);
+                    let _ = window.unminimize();
+                    let _ = window.set_focus();
+                }
+            } else if let Some(window) = app.get_webview_window("main") {
                 let _ = window.unminimize();
                 let _ = window.set_focus();
             }
         }))
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
-        .plugin(tauri_plugin_window_state::Builder::default().build())
+        .plugin(
+            tauri_plugin_window_state::Builder::default()
+                // Secondary windows open at their default size; only the main
+                // window's position and size are remembered.
+                .with_filter(|label| !label.starts_with("doc-"))
+                .build(),
+        )
         .setup(|app| {
             let handle = app.handle().clone();
             // Create the data folders once, then keep history bounded.
@@ -65,8 +82,12 @@ pub fn run() {
             commands::convert_odt,
             commands::convert_pptx,
             commands::convert_rtf,
+            commands::open_in_new_window,
+            commands::initial_files,
+            commands::close_all_windows,
             commands::store_get,
             commands::store_set,
+            commands::session_paths,
             commands::storage_recovery_notices,
             commands::history_get,
             commands::history_put,
@@ -84,7 +105,6 @@ pub fn run() {
             commands::pick_documents,
             commands::open_with_default_app,
             commands::open_data_folder,
-            commands::startup_files,
             commands::add_recent_document,
         ])
         .run(tauri::generate_context!())

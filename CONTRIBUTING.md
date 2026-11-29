@@ -2,8 +2,9 @@
 
 Thanks for helping improve Doc Viewer. This project is viewer-first and
 read-only by default; the only exception is the explicit inline editor for
-`.txt` and `.md` files. Read `AGENTS.md` first; it contains the architecture
-rules, licensing policy, and attribution requirements.
+plain-text documents (text, Markdown, and code/data). Read `AGENTS.md` first;
+it contains the architecture rules, licensing policy, and attribution
+requirements.
 
 ## Development setup
 
@@ -39,7 +40,7 @@ rules, licensing policy, and attribution requirements.
 - Use the existing design tokens and Phosphor icons. Do not add a second UI or
   icon library.
 - Respect the viewer-first invariant: no document writes except the explicit
-  `.txt`/`.md` editor, no save-back for other formats, no editing surface for
+  plain-text editor, no save-back for other formats, no editing surface for
   other formats.
 - Respect the offline invariant: no telemetry, analytics, remote fonts, remote
   CSS, or automatic network requests.
@@ -76,7 +77,7 @@ responsible for the correctness, security, and licensing of the contribution.
 
 ## Pull request checklist
 
-- [ ] The change is viewer-first (editing only `.txt`/`.md`) and offline.
+- [ ] The change is viewer-first (editing only plain-text documents) and offline.
 - [ ] `npm run verify` passes.
 - [ ] `cargo check` and `cargo clippy` pass for Rust changes.
 - [ ] New dependencies are license-checked and reflected in the notices file.

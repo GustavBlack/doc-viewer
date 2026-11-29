@@ -10,6 +10,7 @@ import Toasts from './components/Toasts';
 import UnsavedChangesDialog from './components/UnsavedChangesDialog';
 import * as platform from './lib/platform';
 import { applyThemeVars } from './lib/themes';
+import { openTargetFor } from './lib/windows';
 import { selectActivePane, selectShellTheme, useAppStore } from './store/appStore';
 
 const PreferencesDialog = lazy(() => import('./components/PreferencesDialog'));
@@ -74,7 +75,7 @@ export default function App() {
   useEffect(() => {
     if (!ready || startupOpened.current) return;
     startupOpened.current = true;
-    void platform.startupFiles().then((paths) => {
+    void platform.initialFiles().then((paths) => {
       if (paths.length > 0) void useAppStore.getState().openPaths(paths);
     });
   }, [ready]);
@@ -82,7 +83,16 @@ export default function App() {
   useEffect(() => {
     let unlisten: (() => void) | undefined;
     void platform
-      .listenForSecondInstance((paths) => void useAppStore.getState().openPaths(paths))
+      .listenForSecondInstance((paths) => {
+        const state = useAppStore.getState();
+        if (openTargetFor(state.panes.length) === 'current-window') {
+          void state.openPaths(paths);
+          return;
+        }
+        void platform.openInNewWindow(paths).catch((error: unknown) => {
+          state.toast((error as Error)?.message ?? String(error), 'error');
+        });
+      })
       .then((cleanup) => {
         unlisten = cleanup;
       });

@@ -16,15 +16,15 @@ export default function UnsavedChangesDialog() {
   const single = prompt.paneId ? panes.find((pane) => pane.id === prompt.paneId) : null;
   const count = unsaved.length;
 
-  const kicker =
-    prompt.intent === 'close-app'
-      ? 'Before closing Doc Viewer'
-      : prompt.intent === 'close-pane'
-        ? 'Before closing the document'
-        : 'Before leaving edit mode';
+  const appClose = prompt.intent === 'close-app' || prompt.intent === 'quit-app';
+  const kicker = appClose
+    ? 'Before closing Doc Viewer'
+    : prompt.intent === 'close-pane'
+      ? 'Before closing the document'
+      : 'Before leaving edit mode';
 
   const message =
-    prompt.intent === 'close-app'
+    appClose
       ? `${count} ${count === 1 ? 'document has' : 'documents have'} unsaved changes. Save ${count === 1 ? 'it' : 'them'} before closing Doc Viewer?`
       : single
         ? isNewFile(single.file)
@@ -51,7 +51,7 @@ export default function UnsavedChangesDialog() {
     >
       <div className="modal-body unsaved-body">
         <p className="unsaved-message">{message}</p>
-        {prompt.intent === 'close-app' && count > 1 && (
+        {appClose && count > 1 && (
           <ul className="unsaved-list">
             {unsaved.map((pane, index) => (
               <li key={`${pane.id}-${index}`}>{pane.file.name}</li>
@@ -60,10 +60,10 @@ export default function UnsavedChangesDialog() {
         )}
         <div className="unsaved-actions">
           <button type="button" className="button button-primary" disabled={busy} onClick={() => void resolve('save')}>
-            {prompt.intent === 'close-app' ? 'Save all' : 'Save'}
+            {appClose ? 'Save all' : 'Save'}
           </button>
           <button type="button" className="button button-danger" disabled={busy} onClick={() => void resolve('discard')}>
-            {prompt.intent === 'close-app' ? 'Discard all' : 'Discard'}
+            {appClose ? 'Discard all' : 'Discard'}
           </button>
           <button type="button" className="button" disabled={busy} onClick={() => void resolve('cancel')}>
             Cancel

@@ -7,10 +7,11 @@ licensed.
 ## Product invariants
 
 - **Viewer-first, read-only by default.** No command writes to a document
-  unless the user explicitly entered edit mode for a `.txt` or `.md` file and
-  chose Save. The only other writes are app data (settings, history, themes)
-  and exports to a path the user picks in a dialog that Rust shows. Do not add
-  save-back for any other format, rename, delete, or in-place edits.
+  unless the user explicitly entered edit mode for a plain-text document
+  (text, Markdown, or code/data) and chose Save. The only other writes are app
+  data (settings, history, themes) and exports to a path the user picks in a
+  dialog that Rust shows. Do not add save-back for any other format, rename,
+  delete, or in-place edits.
 - **Offline.** No telemetry, no update checks, no remote fonts or images. The
   CSP allows only the app's own origin and IPC. Remote images in documents are
   replaced by a placeholder with an explicit "Open in browser" button.
@@ -24,7 +25,9 @@ licensed.
 ## Engineering rules
 
 - `src/shared/formats.json` is the only list of supported formats. Rust and the
-  frontend both read it. Add a format there, then give it a viewer.
+  frontend both read it. Add a format there, then give it a viewer. The
+  editable kinds are `text`, `markdown`, and `code`; keep the TS and Rust
+  gates in step.
 - The version lives in `package.json`. `npm run check-version` keeps
   `Cargo.toml` and the lockfiles in step.
 - Every new pure function in `src/lib/` gets a unit test. Every fixed defect

@@ -1,7 +1,17 @@
 import AxeBuilder from '@axe-core/playwright';
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 
 import { openBuffer, openFixture } from './helpers';
+
+/** Move the pointer into the top-right reveal zone and open the editor. */
+async function openEditor(page: Page): Promise<void> {
+  const pane = page.locator('.pane').first();
+  const box = await pane.boundingBox();
+  if (!box) throw new Error('No pane is open.');
+  await page.mouse.move(box.x + box.width - 20, box.y + 20);
+  await page.getByRole('button', { name: 'Edit document' }).click();
+  await expect(page.locator('.text-editor-area')).toBeVisible();
+}
 
 /** One test per defect fixed in 0.2.0, so none of them can come back (O8). */
 test.describe('0.2.0 regressions', () => {
@@ -145,5 +155,32 @@ test.describe('0.2.0 regressions', () => {
     await expect(page.getByRole('dialog', { name: 'Preferences' })).toBeVisible();
     const dialog = await new AxeBuilder({ page }).include('.modal').analyze();
     expect(dialog.violations.filter((violation) => violation.impact === 'critical')).toEqual([]);
+  });
+});
+
+test.describe('0.2.2 regressions', () => {
+  test('JSON and YAML files can be edited and saved', async ({ page }) => {
+    await openBuffer(page, 'config.json', '{\n  "name": "old"\n}\n');
+    await expect(page.locator('.json-tree')).toBeVisible();
+    await openEditor(page);
+    const editor = page.locator('.text-editor-area');
+    await expect(editor).toHaveValue('{\n  "name": "old"\n}\n');
+    await editor.fill('{\n  "name": "new"\n}\n');
+    await page.locator('.text-editor-bar').getByRole('button', { name: 'Save' }).click();
+    await expect(page.locator('.text-editor-state')).toHaveText('Saved');
+    await expect(page.getByText('Saved config.json.')).toBeVisible();
+    await page.locator('.text-editor-bar').getByRole('button', { name: 'Done', exact: true }).click();
+    await expect(page.locator('.json-tree')).toContainText('"new"');
+    await expect(page.locator('.status-readonly')).toHaveText('Read only');
+
+    await openBuffer(page, 'config.yaml', 'name: old\n');
+    await expect(page.locator('.text-body')).toBeVisible();
+    await openEditor(page);
+    await expect(page.locator('.text-editor-area')).toHaveValue('name: old\n');
+    await page.locator('.text-editor-area').fill('name: new\n');
+    await page.locator('.text-editor-bar').getByRole('button', { name: 'Save' }).click();
+    await expect(page.locator('.text-editor-state')).toHaveText('Saved');
+    await page.locator('.text-editor-bar').getByRole('button', { name: 'Done', exact: true }).click();
+    await expect(page.locator('.text-body')).toContainText('name: new');
   });
 });

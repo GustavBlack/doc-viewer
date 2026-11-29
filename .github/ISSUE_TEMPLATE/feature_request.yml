@@ -7,9 +7,10 @@ body:
     attributes:
       value: |
         Doc Viewer is viewer-first and read-only by default. The only editing
-        surface is the explicit inline editor for `.txt` and `.md` files.
-        Requests to edit other formats, save back, or execute document content
-        are out of scope. See AGENTS.md for the product invariants.
+        surface is the explicit inline editor for plain-text documents (text,
+        Markdown, and code/data). Requests to edit other formats, save back, or
+        execute document content are out of scope. See AGENTS.md for the
+        product invariants.
   - type: textarea
     id: problem
     attributes:
@@ -43,7 +44,7 @@ body:
     attributes:
       label: Checks
       options:
-        - label: This request keeps Doc Viewer viewer-first (editing only `.txt`/`.md`) and offline.
+        - label: This request keeps Doc Viewer viewer-first (editing only plain-text documents) and offline.
           required: true
         - label: I searched existing issues for a duplicate.
           required: true

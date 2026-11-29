@@ -69,6 +69,12 @@ function detectTauri(): boolean {
 
 export const IS_TAURI = detectTauri();
 
+/** The current window's label; every browser-preview window is "main". */
+export function windowLabel(): string {
+  if (!IS_TAURI) return 'main';
+  return getCurrentWindow().label;
+}
+
 function errorText(error: unknown): string {
   if (error instanceof Error) return error.message;
   return String(error);
@@ -113,6 +119,21 @@ export function docFileFromFile(file: File): DocFile | null {
 
 export async function statFile(path: string): Promise<DocFile> {
   return toDocFile(await invoke<FileMetaLike>('stat_file', { path }));
+}
+
+/**
+ * A file opened through Windows while this window already has a document goes
+ * to a new window. The new window picks up its paths from `initialFiles`.
+ */
+export async function openInNewWindow(paths: string[]): Promise<string> {
+  if (!IS_TAURI) return 'main';
+  return invoke<string>('open_in_new_window', { paths });
+}
+
+/** Startup arguments for the main window, or pending paths for a new window. */
+export async function initialFiles(): Promise<string[]> {
+  if (!IS_TAURI) return [];
+  return invoke<string[]>('initial_files');
 }
 
 export async function statPaths(paths: string[]): Promise<StatResult> {
@@ -234,7 +255,7 @@ export async function readDocumentAsset(file: DocFile, relative: string): Promis
 }
 
 /* ---------------------------------------------------------------------------
-   Editing .txt and .md (the save dialog lives in Rust)
+   Editing plain-text documents (the save dialog lives in Rust)
    ------------------------------------------------------------------------- */
 
 /** Save an existing text document back to its path, keeping its encoding. */
@@ -349,6 +370,23 @@ export async function storeSet(key: string, value: unknown): Promise<void> {
     return;
   }
   localStorage.setItem(`dv:store:${key}`, JSON.stringify(value));
+}
+
+/**
+ * The union of every window's last-session list. Rust reads the per-window
+ * `session-*` keys; the browser preview reads the same keys from localStorage.
+ */
+export async function sessionPaths(): Promise<string[]> {
+  if (IS_TAURI) return invoke<string[]>('session_paths');
+  const paths = new Set<string>();
+  for (const key of localKeys('dv:store:session')) {
+    const value = localGet<string[]>(key);
+    if (!Array.isArray(value)) continue;
+    for (const path of value) {
+      if (typeof path === 'string') paths.add(path);
+    }
+  }
+  return [...paths];
 }
 
 export async function storageRecoveryNotices(): Promise<string[]> {
@@ -535,11 +573,6 @@ export async function listenForFileDrop(
   };
 }
 
-export async function startupFiles(): Promise<string[]> {
-  if (!IS_TAURI) return [];
-  return invoke<string[]>('startup_files');
-}
-
 export async function windowMinimize(): Promise<void> {
   if (IS_TAURI) await getCurrentWindow().minimize();
 }
@@ -559,6 +592,15 @@ export async function windowClose(): Promise<void> {
  */
 export async function destroyWindow(): Promise<void> {
   if (IS_TAURI) await getCurrentWindow().destroy();
+}
+
+/**
+ * Quit Doc Viewer: ask every window to close. Windows with unsaved changes
+ * show their own Save / Discard / Cancel prompt and stay open until resolved.
+ */
+export async function closeAllWindows(): Promise<void> {
+  if (!IS_TAURI) return;
+  await invoke('close_all_windows');
 }
 
 /** Intercept the window close button, Alt+F4, and the Quit menu. */

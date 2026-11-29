@@ -1,13 +1,13 @@
 {
   "name": "doc-viewer",
   "private": true,
-  "version": "0.2.1",
-  "description": "A fast, beautiful document viewer for Windows, with light editing for text and Markdown.",
+  "version": "0.2.2",
+  "description": "A fast, beautiful document viewer for Windows, with light editing for text, Markdown, and code/data files.",
   "license": "MIT",
   "author": "Gustav Rlo",
   "repository": {
     "type": "git",
-    "url": "https://github.com/gustavrlo/doc-viewer.git"
+    "url": "https://github.com/GustavBlack/doc-viewer.git"
   },
   "type": "module",
   "scripts": {

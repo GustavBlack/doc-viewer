@@ -59,7 +59,7 @@ export default function AboutDialog() {
 
         <p className="about-copy">
           Doc Viewer opens Markdown, Word, spreadsheets, PDF, e-books, notebooks, XML, HTML, images, text, and
-          code in a calm reading room. Plain text and Markdown files can be edited in place when you choose;
+          code in a calm reading room. Plain text, Markdown, and code/data files can be edited in place when you choose;
           everything else stays read-only. It never uploads and never phones home. Your reading positions,
           highlights, and themes stay on this computer.
         </p>
@@ -80,12 +80,12 @@ export default function AboutDialog() {
         </div>
 
         <div className="about-links">
-          <button type="button" className="button" onClick={() => void platform.openExternal('https://github.com/gustavrlo/doc-viewer')}>
+          <button type="button" className="button" onClick={() => void platform.openExternal('https://github.com/GustavBlack/doc-viewer')}>
             <BookOpen size={15} />
             Source repository
             <ArrowSquareOut size={13} />
           </button>
-          <button type="button" className="button" onClick={() => void platform.openExternal('https://github.com/gustavrlo/doc-viewer/issues')}>
+          <button type="button" className="button" onClick={() => void platform.openExternal('https://github.com/GustavBlack/doc-viewer/issues')}>
             <FileText size={15} />
             Report an issue
             <ArrowSquareOut size={13} />

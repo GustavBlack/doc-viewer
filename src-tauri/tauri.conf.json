@@ -49,7 +49,7 @@
     "copyright": "Copyright © 2026 Gustav Rlo",
     "category": "Productivity",
     "shortDescription": "A fast, beautiful document viewer for Windows.",
-    "longDescription": "Doc Viewer opens Markdown, Word, PDF, Excel, CSV, XML, HTML, EPUB, notebooks, and text documents instantly in a calm, themeable reading room. Plain text and Markdown files can be edited in place when you choose; every other format stays read-only. No clutter, no telemetry.",
+    "longDescription": "Doc Viewer opens Markdown, Word, PDF, Excel, CSV, XML, HTML, EPUB, notebooks, and text documents instantly in a calm, themeable reading room. Plain text, Markdown, and code/data files can be edited in place when you choose; every other format stays read-only. No clutter, no telemetry.",
     "licenseFile": "../LICENSE",
     "fileAssociations": [
       {

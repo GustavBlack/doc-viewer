@@ -17,9 +17,9 @@ interface TextEditorProps {
 }
 
 /**
- * The inline editor for .txt and .md. It shows the raw source in a textarea,
- * keeps the file's line endings, and saves through Rust (or in memory in the
- * browser preview).
+ * The inline editor for plain-text documents (text, Markdown, and code/data).
+ * It shows the raw source in a textarea, keeps the file's line endings, and
+ * saves through Rust (or in memory in the browser preview).
  */
 export default function TextEditor({ pane, onLoaded, onError, onEncoding, onStats }: TextEditorProps) {
   const [text, setText] = useState('');

@@ -59,13 +59,14 @@ interface AppStore {
   openPicked(result: platform.StatResult): Promise<void>;
   pickAndOpen(): Promise<void>;
   openRecent(entry: RecentEntry): Promise<void>;
-  removeRecent(path: string): void;
+  removeRecent(path: string): Promise<void>;
   clearRecent(): void;
   reopenLastSession(): Promise<void>;
   reportFailures(failures: platform.OpenFailure[]): void;
   closePane(id: string): Promise<void>;
   requestClosePane(id: string): Promise<void>;
   requestCloseApp(): void;
+  requestQuitApp(): void;
   resolveUnsavedPrompt(action: 'save' | 'discard' | 'cancel'): Promise<void>;
   hasUnsavedChanges(): boolean;
   newTextFile(): void;
@@ -109,7 +110,8 @@ interface AppStore {
 
 const SETTINGS_KEY = 'settings';
 const RECENT_KEY = 'recent';
-const SESSION_KEY = 'session';
+/** Each window records its own panes; `sessionPaths` merges them on start-up. */
+const SESSION_KEY = `session-${platform.windowLabel()}`;
 
 const historyTimers = new Map<string, ReturnType<typeof setTimeout>>();
 const toastTimers = new Map<string, ReturnType<typeof setTimeout>>();
@@ -323,10 +325,14 @@ export const useAppStore = create<AppStore>((set, get) => {
     );
   };
 
-  const addRecent = (file: DocFile) => {
+  const addRecent = async (file: DocFile) => {
     if (isNewFile(file)) return;
     const state = get();
-    const previous = state.recent.find((item) => item.path.toLowerCase() === file.path.toLowerCase());
+    // Windows share one recent list; merge with what another window wrote
+    // instead of replacing it with this window's stale copy.
+    const stored = await platform.storeGet<RecentEntry[]>(RECENT_KEY).catch(() => null);
+    const base = normalizeRecent(stored ?? state.recent);
+    const previous = base.find((item) => item.path.toLowerCase() === file.path.toLowerCase());
     const entry: RecentEntry = {
       path: file.path,
       name: file.name,
@@ -338,7 +344,7 @@ export const useAppStore = create<AppStore>((set, get) => {
       modified: file.modified,
       ...(previous?.progress !== undefined ? { progress: previous.progress } : {}),
     };
-    const next = [entry, ...state.recent.filter((item) => item !== previous)].slice(0, state.settings.recentLimit);
+    const next = [entry, ...base.filter((item) => item !== previous)].slice(0, state.settings.recentLimit);
     set({ recent: next });
     persistRecent(next);
     void platform.addRecentDocument(file.path);
@@ -427,7 +433,7 @@ export const useAppStore = create<AppStore>((set, get) => {
         const [storedSettings, storedRecent, storedSession, recovered] = await Promise.all([
           read<Settings>(SETTINGS_KEY),
           read<RecentEntry[]>(RECENT_KEY),
-          read<string[]>(SESSION_KEY),
+          platform.sessionPaths(),
           platform.storageRecoveryNotices(),
         ]);
         const settings = normalizeSettings(storedSettings, themes);
@@ -495,7 +501,7 @@ export const useAppStore = create<AppStore>((set, get) => {
       }));
 
       for (const pane of created) {
-        addRecent(pane.file);
+        await addRecent(pane.file);
         scheduleHistory(pane.id);
         void offerHistoryReconnect(pane);
       }
@@ -555,15 +561,16 @@ export const useAppStore = create<AppStore>((set, get) => {
       if (result.files.length === 0) {
         get().toast(`Could not find ${entry.name}. It may have moved.`, 'error', {
           label: 'Remove from recent',
-          run: () => get().removeRecent(entry.path),
+          run: () => void get().removeRecent(entry.path),
         });
         return;
       }
       await get().openFiles(result.files);
     },
 
-    removeRecent(path) {
-      const recent = get().recent.filter((item) => item.path !== path);
+    async removeRecent(path) {
+      const stored = await platform.storeGet<RecentEntry[]>(RECENT_KEY).catch(() => null);
+      const recent = normalizeRecent(stored ?? get().recent).filter((item) => item.path !== path);
       set({ recent });
       persistRecent(recent);
     },
@@ -586,8 +593,9 @@ export const useAppStore = create<AppStore>((set, get) => {
       // An in-memory new file has no history record and no recent entry.
       if (!isNewFile(pane.file)) {
         const progress = liveScrollRatio(pane);
-        const recent = state.recent.map((item) =>
-          item.path === pane.file.path ? { ...item, progress } : item,
+        const stored = await platform.storeGet<RecentEntry[]>(RECENT_KEY).catch(() => null);
+        const recent = normalizeRecent(stored ?? state.recent).map((item) =>
+          item.path.toLowerCase() === pane.file.path.toLowerCase() ? { ...item, progress } : item,
         );
         set({ recent });
         persistRecent(recent);
@@ -619,6 +627,16 @@ export const useAppStore = create<AppStore>((set, get) => {
         return;
       }
       set({ unsavedPrompt: { intent: 'close-app', paneId: null }, dialog: null, dialogTab: null });
+    },
+
+    requestQuitApp() {
+      const state = get();
+      if (state.unsavedPrompt) return;
+      if (!state.hasUnsavedChanges()) {
+        void platform.closeAllWindows();
+        return;
+      }
+      set({ unsavedPrompt: { intent: 'quit-app', paneId: null }, dialog: null, dialogTab: null });
     },
 
     async resolveUnsavedPrompt(action) {
@@ -674,7 +692,7 @@ export const useAppStore = create<AppStore>((set, get) => {
         return;
       }
 
-      if (prompt.intent === 'close-app') {
+      if (prompt.intent === 'close-app' || prompt.intent === 'quit-app') {
         if (action === 'save') {
           const unsaved = get().panes.filter(isUnsaved);
           for (const pane of unsaved) {
@@ -682,8 +700,14 @@ export const useAppStore = create<AppStore>((set, get) => {
             if (!saved) return;
           }
         }
+        if (action === 'discard') {
+          // Quit closes windows through their close-requested handler, so the
+          // discarded panes must stop looking dirty before that handler runs.
+          set({ panes: get().panes.map((pane) => ({ ...pane, dirty: false })) });
+        }
         set({ unsavedPrompt: null });
-        void platform.destroyWindow();
+        if (prompt.intent === 'quit-app') void platform.closeAllWindows();
+        else void platform.destroyWindow();
       }
     },
 
@@ -802,7 +826,7 @@ export const useAppStore = create<AppStore>((set, get) => {
           error: null,
           loading: false,
         });
-        addRecent(file);
+        await addRecent(file);
         scheduleHistory(id);
         rememberSession();
         get().toast(`Saved ${file.name}.`, 'success');

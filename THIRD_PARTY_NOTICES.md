@@ -1,6 +1,6 @@
 # Third-Party Notices
 
-Doc Viewer 0.2.0
+Doc Viewer 0.2.2
 
 This file lists the third-party software and assets used by Doc Viewer, their licenses, and the bundled license texts. It is generated from `package-lock.json`, `src-tauri/Cargo.lock`, and installed package metadata by `scripts/generate-notices.mjs`. Do not edit it by hand.
 

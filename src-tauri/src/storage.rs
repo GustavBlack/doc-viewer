@@ -1,5 +1,6 @@
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
+use std::collections::HashSet;
 use std::fs;
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -176,6 +177,46 @@ pub fn store_set(app: &AppHandle, key: &str, value: &Value) -> Result<(), String
     }
     let path = data_dir(app)?.join(format!("{key}.json"));
     atomic_write(&path, &serialized, true)
+}
+
+/// Merge the last-session lists recorded by every window. The legacy
+/// `session.json` key is included so an upgrade keeps the previous session.
+pub fn session_paths_in_dir(dir: &Path) -> Vec<String> {
+    let mut paths = Vec::new();
+    let mut seen = HashSet::new();
+    let Ok(entries) = fs::read_dir(dir) else {
+        return paths;
+    };
+    for entry in entries.flatten() {
+        let path = entry.path();
+        let Some(name) = path.file_name().and_then(|value| value.to_str()) else {
+            continue;
+        };
+        if !(name == "session.json" || (name.starts_with("session-") && name.ends_with(".json"))) {
+            continue;
+        }
+        let Some(value) = read_json(&path) else {
+            continue;
+        };
+        let Some(list) = value.as_array() else {
+            continue;
+        };
+        for item in list {
+            let Some(path) = item.as_str() else {
+                continue;
+            };
+            if seen.insert(path.to_lowercase()) {
+                paths.push(path.to_string());
+            }
+        }
+    }
+    paths.sort();
+    paths.truncate(100);
+    paths
+}
+
+pub fn session_paths(app: &AppHandle) -> Result<Vec<String>, String> {
+    Ok(session_paths_in_dir(&data_dir(app)?))
 }
 
 pub fn history_get(app: &AppHandle, key: &str) -> Result<Option<Value>, String> {
@@ -571,5 +612,27 @@ mod tests {
         assert!(validate_text_path(Path::new("snapshot.json")).is_ok());
         assert!(validate_text_path(Path::new("theme.css")).is_ok());
         assert!(validate_text_path(Path::new("payload.exe")).is_err());
+    }
+
+    #[test]
+    fn session_paths_merge_across_windows() {
+        let dir = crate::paths::tests::temp_dir("session");
+        fs::write(dir.join("session.json"), br#"["C:\\docs\\a.md"]"#).unwrap();
+        fs::write(
+            dir.join("session-main.json"),
+            br#"["C:\\docs\\b.md","C:\\docs\\a.md"]"#,
+        )
+        .unwrap();
+        fs::write(dir.join("session-doc-1.json"), br#"["C:\\docs\\c.json"]"#).unwrap();
+        fs::write(dir.join("settings.json"), br#"["ignored"]"#).unwrap();
+
+        assert_eq!(
+            session_paths_in_dir(&dir),
+            vec![
+                r"C:\docs\a.md".to_string(),
+                r"C:\docs\b.md".to_string(),
+                r"C:\docs\c.json".to_string()
+            ]
+        );
     }
 }

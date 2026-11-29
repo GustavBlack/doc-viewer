@@ -6,7 +6,7 @@ in a calm, themed reading room. It is a viewer first: plain text and Markdown
 files can be edited in place when you choose, and every other format stays
 read-only.
 
-**Status: v0.2.1 preview release.** The application is functional and tested;
+**Status: v0.2.2 preview release.** The application is functional and tested;
 installer signing and the long-term compatibility matrix are still being
 finalized. See `CHANGELOG.md` for what changed.
 
@@ -18,8 +18,8 @@ finalized. See `CHANGELOG.md` for what changed.
 - **Built for reading.** A rendered Markdown view, a document outline, gentle
   scroll easing, reading preferences per theme, and persistent highlights.
 - **Read-only by default.** Every format opens without an editing surface;
-  plain text and Markdown get a lightweight editor only when you ask for it.
-  No macros, no network calls, no telemetry.
+  plain text, Markdown, and code/data files get a lightweight editor only when
+  you ask for it. No macros, no network calls, no telemetry.
 - **Themes that respect the text.** Sixteen built-in themes (eleven dark, five
   light) with verified contrast ratios, plus import/export for custom themes.
 - **Multi-pane.** Tile two to eight documents side by side; the window grows to
@@ -29,7 +29,7 @@ finalized. See `CHANGELOG.md` for what changed.
 
 | Format | Extensions | Rendering |
 | --- | --- | --- |
-| Markdown | `.md`, `.markdown`, `.mdx`, `.mkd`, `.mdown` | Reading view with outline, front matter, highlighted code, tables, task lists, alerts, footnotes, and math. Source view. `.md` files can be edited in place. |
+| Markdown | `.md`, `.markdown`, `.mdx`, `.mkd`, `.mdown` | Reading view with outline, front matter, highlighted code, tables, task lists, alerts, footnotes, and math. Source view. Markdown files can be edited in place. |
 | Word | `.docx`, `.docm` | Reading mode in the theme, or Layout mode with pages, headers, and footers |
 | OpenDocument text | `.odt` | Reading view |
 | Rich text | `.rtf` | Text |
@@ -41,8 +41,8 @@ finalized. See `CHANGELOG.md` for what changed.
 | XML | `.xml`, `.xsd`, `.xsl`, `.xslt`, `.svg`, `.xaml`, `.csproj`, `.plist`, and more | Tree with namespaces, expand and collapse, errors with line numbers. SVG also as an image. |
 | HTML | `.html`, `.htm`, `.xhtml` | Reader mode in the theme, Original mode with the page's own styles (no scripts), or Source |
 | Images | `.png`, `.jpg`, `.gif`, `.webp`, `.bmp`, `.avif`, `.ico` | Fit, zoom, pan, backgrounds |
-| Text | `.txt`, `.log`, `.rst`, `.adoc`, `.org`, `.srt`, `.vtt`, and files without an extension | Line numbers, wrap, log levels and filter, encoding detection. `.txt` files can be edited in place. |
-| Code and data | `.js`, `.ts`, `.py`, `.rs`, `.go`, `.json`, `.jsonl`, `.yaml`, `.toml`, `.sql`, `.diff`, `.tex`, `.proto`, Dockerfile, and about 80 more | Syntax highlighting, JSON tree view, large-file mode |
+| Text | `.txt`, `.log`, `.rst`, `.adoc`, `.org`, `.srt`, `.vtt`, and files without an extension | Line numbers, wrap, log levels and filter, encoding detection. Text files can be edited in place. |
+| Code and data | `.js`, `.ts`, `.py`, `.rs`, `.go`, `.json`, `.jsonl`, `.yaml`, `.toml`, `.sql`, `.diff`, `.tex`, `.proto`, Dockerfile, and about 80 more | Syntax highlighting, JSON tree view, large-file mode. Code and data files can be edited in place. |
 
 The complete list is `src/shared/formats.json`. Legacy `.doc` is not
 supported; Doc Viewer offers to open it with the default app. `.xls` support
@@ -80,15 +80,19 @@ The installer is written under `src-tauri/target/release/bundle/nsis/`.
 
 - **Open:** `Ctrl+O`, the File menu, drag and drop, double-click a supported
   file, or a link in another document. The start screen offers "Continue
-  reading" and "Reopen last session".
+  reading" and "Reopen last session". Double-clicking a file in Windows while
+  Doc Viewer already has a document open starts a new Doc Viewer window;
+  drag/drop, File → Open, and recent files tile in the window that receives
+  them.
 - **Panes:** open several documents to tile them. Each pane keeps its own theme,
   position, zoom, and highlights. `Ctrl+Tab` and `Ctrl+1`…`Ctrl+8` switch panes.
-- **Edit text and Markdown:** hover near the top-right corner of a `.txt` or
-  `.md` pane and choose **Edit**. Markdown shows its raw source; **Save**
-  (`Ctrl+S`) writes back to the same path, and **Done** returns to the rendered
-  view. **File → New Text File** starts an empty in-memory document; the first
-  save asks for a name and folder. Closing a document or the app with unsaved
-  changes offers Save, Discard, or Cancel.
+- **Edit plain-text documents:** hover near the top-right corner of a text,
+  Markdown, or code/data pane and choose **Edit**. The editor shows the raw
+  source; **Save** (`Ctrl+S`) writes back to the same path, and **Done**
+  returns to the rendered view. JSON, YAML, TOML, INI, `.env`, source code, and
+  other text/code/data files are included. **File → New Text File** starts an
+  empty in-memory document; the first save asks for a name and folder. Closing
+  a document or the app with unsaved changes offers Save, Discard, or Cancel.
 - **View as:** formats with alternatives show a switch in the pane header, for
   example Markdown Reading/Source or HTML Reader/Original/Source. `Ctrl+U`
   toggles the source.
@@ -218,5 +222,5 @@ attribution policy.
 ## Contributing
 
 Read `AGENTS.md` and `CONTRIBUTING.md` before opening a pull request. The short
-version: keep it viewer-first (editing only `.txt` and `.md`), keep it offline,
+version: keep it viewer-first (editing only plain-text documents), keep it offline,
 check licenses, add tests, and credit what you use.

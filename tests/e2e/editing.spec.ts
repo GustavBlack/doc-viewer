@@ -17,7 +17,7 @@ async function openEditor(page: Page): Promise<void> {
 }
 
 test.describe('Inline editing', () => {
-  test('the edit control appears only for .txt and .md, near the top-right corner', async ({ page }) => {
+  test('the edit control appears for plain-text documents, near the top-right corner', async ({ page }) => {
     await openBuffer(page, 'notes.txt', 'First line\nSecond line');
     await expect(page.locator('.text-body')).toBeVisible();
 
@@ -42,7 +42,15 @@ test.describe('Inline editing', () => {
 
     await openBuffer(page, 'notes.log', 'a log line');
     await expect(page.locator('.text-body')).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Edit document' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Edit document' })).toHaveCount(1);
+
+    await openBuffer(page, 'config.json', '{"name":"old"}');
+    await expect(page.locator('.json-tree')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Edit document' })).toHaveCount(1);
+
+    await openBuffer(page, 'config.yaml', 'name: old\n');
+    await expect(page.locator('.text-body')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Edit document' })).toHaveCount(1);
   });
 
   test('Markdown edit mode shows the source and Done renders the edit', async ({ page }) => {

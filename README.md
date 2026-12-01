@@ -6,7 +6,7 @@ in a calm, themed reading room. It is a viewer first: plain text and Markdown
 files can be edited in place when you choose, and every other format stays
 read-only.
 
-**Status: v0.2.2 preview release.** The application is functional and tested;
+**Status: v0.2.3 preview release.** The application is functional and tested;
 installer signing and the long-term compatibility matrix are still being
 finalized. See `docs/CHANGELOG.md` for what changed.
 

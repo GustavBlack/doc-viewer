@@ -1,7 +1,7 @@
 {
   "name": "doc-viewer",
   "private": true,
-  "version": "0.2.2",
+  "version": "0.2.3",
   "description": "A fast, beautiful document viewer for Windows, with light editing for text, Markdown, and code/data files.",
   "license": "MIT",
   "author": "Gustav Rlo",

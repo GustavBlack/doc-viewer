@@ -1,6 +1,6 @@
 [package]
 name = "doc-viewer"
-version = "0.2.2"
+version = "0.2.3"
 description = "A fast, beautiful document viewer for Windows, with light editing for text, Markdown, and code/data files"
 authors = ["Gustav Rlo"]
 license = "MIT"

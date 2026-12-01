@@ -112,4 +112,24 @@ mod tests {
             assert!(f.kind_for_ext(ext).is_some(), "{ext} is associated but not supported");
         }
     }
+
+    #[test]
+    fn associations_use_the_bundled_document_icon() {
+        let conf: Value = serde_json::from_str(include_str!("../tauri.conf.json")).unwrap();
+        assert_eq!(
+            conf["bundle"]["resources"]["icons/document.ico"].as_str(),
+            Some("document.ico"),
+            "document.ico must be installed next to the app"
+        );
+
+        let template = include_str!("../installer/installer.nsi");
+        let association = template
+            .lines()
+            .find(|line| line.contains("!insertmacro APP_ASSOCIATE"))
+            .expect("installer template has no file association");
+        assert!(
+            association.contains(r#"$INSTDIR\document.ico"#),
+            "file associations must point at the document icon"
+        );
+    }
 }

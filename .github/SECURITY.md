@@ -2,7 +2,7 @@
 
 ## Supported versions
 
-Doc Viewer is at v0.2.2. Security fixes are applied to the latest release on the
+Doc Viewer is at v0.2.3. Security fixes are applied to the latest release on the
 `main` branch. Older builds are not supported.
 
 ## Reporting a vulnerability

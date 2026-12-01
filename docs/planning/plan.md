@@ -1,6 +1,6 @@
 # Doc Viewer Implementation Plan
 
-> **Current release: 0.2.2.** The 0.2.0 scope is the approved list in
+> **Current release: 0.2.3.** The 0.2.0 scope is the approved list in
 > `docs/planning/improvement-suggestions.md`; how each item was built is in
 > `docs/planning/improvement-implementation-guide.md`, and what shipped is in
 > `docs/CHANGELOG.md`. The sections below record the original proof of concept.

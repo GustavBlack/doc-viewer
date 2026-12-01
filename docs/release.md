@@ -25,7 +25,7 @@ on panic, and stripped symbols.
 The Windows installer is written to:
 
 ```
-src-tauri/target/release/bundle/nsis/Doc Viewer_0.2.2_x64-setup.exe
+src-tauri/target/release/bundle/nsis/Doc Viewer_0.2.3_x64-setup.exe
 ```
 
 The exact filename may vary slightly with the Tauri CLI version. The raw
@@ -50,7 +50,7 @@ template is upgraded later, diff this file against the new upstream template.
 
 ## Signing
 
-The v0.2.2 build is not code-signed. Windows SmartScreen may warn on
+The v0.2.3 build is not code-signed. Windows SmartScreen may warn on
 first launch. For a public release:
 
 1. Obtain a code-signing certificate.

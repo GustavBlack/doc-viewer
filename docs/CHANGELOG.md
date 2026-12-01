@@ -9,8 +9,9 @@ A sub-version that gives associated documents their own icon.
 - Files associated with Doc Viewer now show a dedicated document icon — a dark
   page with a bookmark ribbon — instead of the owl app mark. The icon ships as
   a multi-resolution ICO with 16, 24, 32, 48, 64, 128, and 256 px frames.
-- The application icon is unchanged: the executable, taskbar, Start menu,
-  window, installer, and uninstaller all keep the owl artwork.
+- The application icon is unchanged: the executable, taskbar, Start menu, and
+  window keep the owl artwork; the installer and uninstaller icons are
+  untouched.
 
 ## 0.2.2
 
